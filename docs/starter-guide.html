@@ -1,0 +1,709 @@
+<title>Retail Sales Starter Guide</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..800&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: answer first (VS Code vs console), one diagram of how they meet the AWS account, then numbered
+   phases split into two columns (what you type in VS Code | what you look at in the console), then the change loop.
+   Palette and type match the project's explainer page. */
+:root{
+  --bg:#F2F5F8; --surface:#FFFFFF; --surface-2:#E8EDF2; --ink:#0F1B2A; --ink-2:#435166; --muted:#66758A; --line:#D3DBE4;
+  --batch:#0A7FA6; --batch-wash:rgba(10,127,166,.08); --stream:#C2410C; --stream-wash:rgba(194,65,12,.08);
+  --warn:#9A5B00; --warn-wash:rgba(180,110,0,.10);
+  --btn:#0F1B2A; --btn-ink:#FFFFFF;
+  --code-bg:#0F1B2A; --code-ink:#DCE6F2; --code-muted:#8496AE; --code-line:#22324A;
+  --f-display:"Archivo","Arial Narrow",system-ui,sans-serif;
+  --f-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,"Cascadia Mono",Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0B111C; --surface:#111A2B; --surface-2:#18243A; --ink:#E6EDF5; --ink-2:#AAB7C8; --muted:#8696AB; --line:#26344C;
+    --batch:#1DA2C2; --batch-wash:rgba(29,162,194,.10); --stream:#E8681E; --stream-wash:rgba(232,104,30,.10);
+    --warn:#E3A43A; --warn-wash:rgba(227,164,58,.12);
+    --btn:#E6EDF5; --btn-ink:#0B111C;
+    --code-bg:#070C15; --code-ink:#DCE6F2; --code-muted:#7D8FA8; --code-line:#1C2A40;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0B111C; --surface:#111A2B; --surface-2:#18243A; --ink:#E6EDF5; --ink-2:#AAB7C8; --muted:#8696AB; --line:#26344C;
+  --batch:#1DA2C2; --batch-wash:rgba(29,162,194,.10); --stream:#E8681E; --stream-wash:rgba(232,104,30,.10);
+  --warn:#E3A43A; --warn-wash:rgba(227,164,58,.12);
+  --btn:#E6EDF5; --btn-ink:#0B111C;
+  --code-bg:#070C15; --code-ink:#DCE6F2; --code-muted:#7D8FA8; --code-line:#1C2A40;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+@media (prefers-reduced-motion: no-preference){ html{scroll-behavior:smooth} }
+body{background:var(--bg);color:var(--ink);font:400 16px/1.6 var(--f-body);-webkit-font-smoothing:antialiased}
+a{color:inherit;text-underline-offset:3px;text-decoration-color:var(--muted)}
+a:hover{text-decoration-color:var(--ink)}
+:focus-visible{outline:2px solid var(--batch);outline-offset:2px;border-radius:3px}
+p code,li code,td code{font-family:var(--f-mono);font-size:.86em;background:var(--surface-2);padding:1px 5px;border-radius:4px;word-break:break-word}
+.wrap{max-width:1080px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+
+header{padding-block:38px 10px}
+.eyebrow{font:600 12px/1.2 var(--f-mono);text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin:0 0 10px}
+h1{font:800 clamp(34px,6vw,54px)/1.02 var(--f-display);font-stretch:82%;margin:0 0 14px;text-wrap:balance}
+.lede{font-size:19px;line-height:1.5;color:var(--ink-2);max-width:62ch;margin:0}
+.lede b{color:var(--ink)}
+
+.answer{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:24px}
+.ans{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 18px;display:flex;flex-direction:column;gap:8px}
+.ans h2{font:700 19px/1.2 var(--f-display);font-stretch:92%;margin:0;display:flex;align-items:center;gap:10px}
+.ans p{margin:0;font-size:15px;color:var(--ink-2)}
+.ans ul{margin:0;padding-left:18px;font-size:15px;color:var(--ink-2);display:flex;flex-direction:column;gap:2px}
+@media (max-width:820px){ .answer{grid-template-columns:1fr} }
+
+.chip{display:inline-flex;align-items:center;font:600 11.5px/1 var(--f-mono);text-transform:uppercase;letter-spacing:.06em;padding:5px 8px;border-radius:5px;white-space:nowrap}
+.chip.vs{background:var(--btn);color:var(--btn-ink)}
+.chip.con{border:1.5px solid var(--ink-2);color:var(--ink);padding:3.5px 6.5px}
+.chip.both{background:var(--surface-2);color:var(--ink-2)}
+
+section{padding-block:40px 4px}
+h2.sec{font:750 29px/1.1 var(--f-display);font-stretch:88%;margin:0 0 6px;text-wrap:balance}
+.sub{color:var(--ink-2);margin:0 0 20px;max-width:68ch}
+
+/* diagram */
+figure{margin:0}
+.dia{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow-x:auto;padding:8px}
+.dia svg{display:block;width:100%;min-width:760px;height:auto}
+figcaption{font-size:14px;color:var(--ink-2);margin:10px 2px 0;max-width:80ch}
+.z{fill:var(--surface-2);stroke:var(--line);stroke-width:1.5}
+.z.pc{fill:var(--surface-2)}
+.inner{fill:var(--surface);stroke:var(--line);stroke-width:1.2}
+.inner.batch{stroke:var(--batch)} .inner.stream{stroke:var(--stream)} .inner.serve{stroke:var(--ink-2)}
+.zl{font:600 11.5px var(--f-mono);letter-spacing:.09em;fill:var(--muted)}
+.zt{font:700 16px var(--f-display);fill:var(--ink)}
+.it{font:600 13px var(--f-body);fill:var(--ink)}
+.it.batch{fill:var(--batch)} .it.stream{fill:var(--stream)}
+.im{font:500 11.5px var(--f-mono);fill:var(--ink-2)}
+.li{font:500 12.5px var(--f-body);fill:var(--ink-2)}
+.li tspan.v{font-weight:600;fill:var(--ink)}
+.edge{fill:none;stroke:var(--ink-2);stroke-width:1.7}
+.el{font:500 11.5px var(--f-mono);fill:var(--ink-2)}
+.ah{fill:var(--ink-2)}
+
+/* task table */
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:11px 14px;border-bottom:1px solid var(--line)}
+tr:last-child td{border-bottom:0}
+th{font:600 12px/1.2 var(--f-mono);text-transform:uppercase;letter-spacing:.07em;color:var(--muted);background:var(--surface-2);white-space:nowrap}
+td.task{font-weight:600;color:var(--ink);min-width:180px}
+td.where{white-space:nowrap;width:1%}
+td.how{color:var(--ink-2);min-width:260px}
+
+/* phases */
+.phases{display:flex;flex-direction:column;gap:14px}
+.phase{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.ph-head{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 14px;align-items:center;padding:16px 18px;border-bottom:1px solid var(--line)}
+.ph-no{width:40px;height:40px;border-radius:10px;background:var(--surface-2);display:grid;place-items:center;font:800 21px/1 var(--f-display);font-stretch:85%}
+.ph-head h3{font:700 20px/1.2 var(--f-display);font-stretch:92%;margin:0;text-wrap:balance}
+.ph-meta{font:500 13px/1.3 var(--f-mono);color:var(--muted);white-space:nowrap}
+.ph-body{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.col{padding:16px 18px;display:flex;flex-direction:column;gap:10px;min-width:0;font-size:15px;color:var(--ink-2)}
+.col+.col{border-left:1px solid var(--line)}
+.col.idle{background:var(--surface-2)}
+.col-h{display:flex;align-items:center;gap:8px}
+.col p{margin:0}
+.col ol,.col ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px}
+.col b{color:var(--ink);font-weight:600}
+.none{color:var(--muted);font-style:italic}
+.note{font-size:14px;padding:9px 12px;border-radius:8px;background:var(--surface-2);color:var(--ink-2)}
+.note.warn{background:var(--warn-wash);color:var(--ink)}
+@media (max-width:760px){
+  .ph-body{grid-template-columns:1fr}
+  .col+.col{border-left:0;border-top:1px solid var(--line)}
+  .ph-head{grid-template-columns:auto minmax(0,1fr)}
+  .ph-meta{grid-column:2}
+}
+
+/* code */
+.code{background:var(--code-bg);border-radius:8px;overflow:hidden;min-width:0}
+.code-title{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:5px 8px 5px 12px;border-bottom:1px solid var(--code-line);font:500 12px/1.2 var(--f-mono);color:var(--code-muted)}
+.copy{font:600 12px/1 var(--f-body);color:var(--code-ink);background:transparent;border:1px solid var(--code-line);border-radius:6px;padding:6px 9px;cursor:pointer}
+.copy:hover{border-color:var(--code-muted)}
+.code pre{margin:0;padding:11px 12px;overflow-x:auto}
+.code code{font:400 13px/1.6 var(--f-mono);color:var(--code-ink);white-space:pre}
+.code .c{color:var(--code-muted)}
+
+/* create from scratch */
+.step-h{font:700 19px/1.25 var(--f-display);font-stretch:92%;margin:26px 0 12px;display:flex;align-items:center;gap:10px}
+.step-h .k{font:600 12px/1 var(--f-mono);letter-spacing:.08em;color:var(--muted)}
+.mk{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:12px;align-items:start}
+.mk-side{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:10px;font-size:15px;color:var(--ink-2);min-width:0}
+.mk-side p{margin:0}
+.mk-side b{color:var(--ink);font-weight:600}
+.tree{margin:0;font:400 13px/1.55 var(--f-mono);color:var(--ink);background:var(--surface-2);border-radius:8px;padding:10px 12px;overflow-x:auto;white-space:pre}
+.build{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
+.bitem{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 18px;display:grid;grid-template-columns:40px minmax(0,1fr);gap:4px 14px}
+.bnum{width:40px;height:40px;border-radius:10px;background:var(--surface-2);display:grid;place-items:center;font:800 21px/1 var(--f-display);font-stretch:85%}
+.bmain{display:flex;flex-direction:column;gap:10px;min-width:0}
+.bhead{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+.bfile{font:600 15px/1.35 var(--f-mono);color:var(--ink);word-break:break-all}
+.btype{font:600 11.5px/1 var(--f-mono);text-transform:uppercase;letter-spacing:.06em;padding:5px 8px;border-radius:5px;background:var(--surface-2);color:var(--ink-2);white-space:nowrap}
+.blines{font:500 13px/1 var(--f-mono);color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.bar{height:6px;border-radius:3px;background:var(--surface-2);overflow:hidden}
+.bar span{display:block;height:100%;width:var(--w);min-width:3px;background:var(--ink-2);border-radius:3px}
+.bbody{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:14px;align-items:start}
+.bbody ul{margin:0;padding-left:18px;font-size:15px;color:var(--ink-2);display:flex;flex-direction:column;gap:3px}
+.btest{font-size:14.5px;color:var(--ink-2);background:var(--surface-2);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.btest p{margin:0}
+.btest b{color:var(--ink);font-weight:600}
+.scale-note{font-size:13.5px;color:var(--muted);margin:0 0 12px}
+@media (max-width:760px){
+  .mk,.bbody{grid-template-columns:1fr}
+  .bitem{grid-template-columns:1fr}
+}
+
+/* rules */
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+.rule{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 18px;display:flex;flex-direction:column;gap:8px}
+.rule h3{font:700 18px/1.25 var(--f-display);font-stretch:92%;margin:0}
+.rule p{margin:0;font-size:15px;color:var(--ink-2)}
+.rule ul{margin:0;padding-left:18px;font-size:15px;color:var(--ink-2);display:flex;flex-direction:column;gap:3px}
+
+.related{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.rel{display:flex;flex-direction:column;gap:4px;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--surface);text-decoration:none}
+.rel:hover{border-color:var(--ink-2)}
+.rel b{font:700 17px/1.25 var(--f-display);font-stretch:92%;color:var(--ink)}
+.rel span{font-size:14px;color:var(--ink-2)}
+footer{padding-block:36px 56px;color:var(--muted);font-size:13.5px}
+</style>
+
+<header class="wrap">
+  <p class="eyebrow">Retail Sales Data Platform · getting started</p>
+  <h1>Retail Sales Starter Guide</h1>
+  <p class="lede">You <b>build and run</b> this project from <b>VS Code</b>. You <b>watch, check and explain</b> it in the <b>AWS console</b>. The only part you build by clicking in the console is the QuickSight dashboard.</p>
+
+  <div class="answer">
+    <div class="ans">
+      <h2><span class="chip vs">VS Code</span>Your PC</h2>
+      <p>Where the project lives and changes.</p>
+      <ul>
+        <li>Read and edit the code and the template</li>
+        <li>Create all AWS resources with one script</li>
+        <li>Start a batch run and send live orders</li>
+        <li>Delete everything when you finish</li>
+      </ul>
+    </div>
+    <div class="ans">
+      <h2><span class="chip con">AWS console</span>Browser</h2>
+      <p>Where you see what the code did.</p>
+      <ul>
+        <li>Watch a run turn green in Step Functions</li>
+        <li>Read logs, metrics and files in S3</li>
+        <li>Query the tables in Athena</li>
+        <li>Build the QuickSight dashboard</li>
+      </ul>
+    </div>
+    <div class="ans">
+      <h2><span class="chip both">Rule of thumb</span></h2>
+      <p>Change things in VS Code, check them in the console. If you fix something by clicking in the console, the next deploy can undo it, and the code no longer matches what's running.</p>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+<section aria-labelledby="h-how">
+  <h2 class="sec" id="h-how">How VS Code and the console fit together</h2>
+  <p class="sub">Both talk to the same AWS account. VS Code changes it through the AWS CLI and your access key. The console is a window onto it.</p>
+  <figure>
+    <div class="dia">
+      <svg viewBox="0 0 1000 340" role="img" aria-label="VS Code on your PC uses the AWS CLI and your access key to create resources, start runs and send orders in your AWS account. You sign in to the AWS console to look at and query the same account, and to build the QuickSight dashboard. When you spot a problem in the console, you fix the code in VS Code and deploy again.">
+        <defs>
+          <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+        </defs>
+        <!-- VS Code -->
+        <rect class="z pc" x="20" y="30" width="260" height="250" rx="12"/>
+        <text class="zl" x="36" y="56">VS CODE · YOUR PC</text>
+        <text class="zt" x="36" y="80">Write, deploy, run</text>
+        <rect class="inner" x="36" y="98" width="228" height="76" rx="8"/>
+        <text class="it" x="50" y="120">Project files</text>
+        <text class="im" x="50" y="141">template.yaml · sales_etl.py</text>
+        <text class="im" x="50" y="159">app.py · .asl.json · producer</text>
+        <rect class="inner" x="36" y="188" width="228" height="76" rx="8"/>
+        <text class="it" x="50" y="210">Terminal · Git Bash</text>
+        <text class="im" x="50" y="231">deploy.sh · run_pipeline.sh</text>
+        <text class="im" x="50" y="249">producer.py · cleanup.sh</text>
+
+        <!-- AWS account -->
+        <rect class="z" x="400" y="30" width="240" height="250" rx="12"/>
+        <text class="zl" x="416" y="56">YOUR AWS ACCOUNT</text>
+        <text class="zt" x="416" y="80">us-east-1 · 19 resources</text>
+        <rect class="inner batch" x="416" y="98" width="208" height="50" rx="8"/>
+        <text class="it batch" x="428" y="119">Batch</text>
+        <text class="im" x="428" y="138">S3 → Glue → Step Functions</text>
+        <rect class="inner stream" x="416" y="158" width="208" height="50" rx="8"/>
+        <text class="it stream" x="428" y="179">Streaming</text>
+        <text class="im" x="428" y="198">Kinesis → Lambda → Firehose</text>
+        <rect class="inner serve" x="416" y="218" width="208" height="48" rx="8"/>
+        <text class="it" x="428" y="239">Athena + QuickSight</text>
+        <text class="im" x="428" y="257">query · dashboard</text>
+
+        <!-- Console -->
+        <rect class="z" x="760" y="30" width="220" height="250" rx="12"/>
+        <text class="zl" x="776" y="56">AWS CONSOLE · BROWSER</text>
+        <text class="zt" x="776" y="80">Watch, check, explain</text>
+        <text class="li" x="776" y="118"><tspan class="v">Watch</tspan> · Step Functions graph</text>
+        <text class="li" x="776" y="148"><tspan class="v">Read</tspan> · CloudWatch logs</text>
+        <text class="li" x="776" y="178"><tspan class="v">Check</tspan> · files in S3</text>
+        <text class="li" x="776" y="208"><tspan class="v">Query</tspan> · Athena tables</text>
+        <text class="li" x="776" y="246"><tspan class="v">Build</tspan> · QuickSight dashboard</text>
+
+        <!-- arrows -->
+        <path class="edge" d="M282,130 H398" marker-end="url(#ah)"/>
+        <text class="el" x="340" y="108" text-anchor="middle">aws CLI +</text>
+        <text class="el" x="340" y="122" text-anchor="middle">access key</text>
+        <text class="el" x="340" y="150" text-anchor="middle">creates · runs</text>
+        <path class="edge" d="M758,130 H642" marker-end="url(#ah)"/>
+        <text class="el" x="700" y="122" text-anchor="middle">you sign in</text>
+        <text class="el" x="700" y="150" text-anchor="middle">look · query</text>
+        <path class="edge" d="M758,242 H642" marker-end="url(#ah)"/>
+        <text class="el" x="700" y="234" text-anchor="middle">click to</text>
+        <text class="el" x="700" y="262" text-anchor="middle">build</text>
+        <path class="edge" d="M870,282 V318 H150 V284" marker-end="url(#ah)"/>
+        <text class="el" x="510" y="310" text-anchor="middle">spotted a problem? fix the code in VS Code, then deploy again</text>
+      </svg>
+    </div>
+    <figcaption>Every arrow is something you do. Changes go from VS Code into the account. The console reads the account, and the only thing you change from it is the QuickSight dashboard.</figcaption>
+  </figure>
+</section>
+
+<section aria-labelledby="h-tasks">
+  <h2 class="sec" id="h-tasks">Which one for each task</h2>
+  <p class="sub">The quick reference. The phases below give the full steps.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Task</th><th>Where</th><th>How</th></tr></thead>
+    <tbody>
+      <tr><td class="task">Create your IAM user and access key</td><td class="where"><span class="chip con">Console</span></td><td class="how">IAM → Users → Create user, then Security credentials → Create access key</td></tr>
+      <tr><td class="task">Connect your PC to AWS</td><td class="where"><span class="chip vs">VS Code</span></td><td class="how"><code>aws configure</code> in the terminal</td></tr>
+      <tr><td class="task">Read or change code</td><td class="where"><span class="chip vs">VS Code</span></td><td class="how">Edit the files in the project folder</td></tr>
+      <tr><td class="task">Create or update all AWS resources</td><td class="where"><span class="chip vs">VS Code</span></td><td class="how"><code>bash scripts/deploy.sh</code></td></tr>
+      <tr><td class="task">Watch resources being created</td><td class="where"><span class="chip con">Console</span></td><td class="how">CloudFormation → data-engg-demo → Events</td></tr>
+      <tr><td class="task">Start a batch run</td><td class="where"><span class="chip vs">VS Code</span></td><td class="how"><code>bash scripts/run_pipeline.sh</code>, or Step Functions → Start execution in the console</td></tr>
+      <tr><td class="task">Watch the batch run</td><td class="where"><span class="chip con">Console</span></td><td class="how">Step Functions → the run → Graph view</td></tr>
+      <tr><td class="task">Send live orders</td><td class="where"><span class="chip vs">VS Code</span></td><td class="how"><code>python streaming/producer.py</code></td></tr>
+      <tr><td class="task">See live orders arrive</td><td class="where"><span class="chip con">Console</span></td><td class="how">CloudWatch Live tail, Lambda → Monitor, Kinesis → Data viewer</td></tr>
+      <tr><td class="task">Query the data</td><td class="where"><span class="chip con">Console</span></td><td class="how">Athena, workgroup <code>data-engg-demo-wg</code></td></tr>
+      <tr><td class="task">Build the dashboard</td><td class="where"><span class="chip con">Console</span></td><td class="how">QuickSight. There is no code for it in this project.</td></tr>
+      <tr><td class="task">Get alert emails</td><td class="where"><span class="chip both">Either</span></td><td class="how">SNS topic → Create subscription, or <code>aws sns subscribe</code></td></tr>
+      <tr><td class="task">Delete everything</td><td class="where"><span class="chip vs">VS Code</span></td><td class="how"><code>bash scripts/cleanup.sh</code>, then delete the QuickSight items in the console</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section aria-labelledby="h-start">
+  <h2 class="sec" id="h-start">Start from zero</h2>
+  <p class="sub">In order. Each phase shows what you type in VS Code next to what you check in the console.</p>
+  <div class="phases">
+
+    <article class="phase">
+      <div class="ph-head"><div class="ph-no">1</div><h3>Install the tools</h3><span class="ph-meta">one time · 20 min</span></div>
+      <div class="ph-body">
+        <div class="col">
+          <div class="col-h"><span class="chip vs">VS Code</span></div>
+          <p>Install <b>VS Code</b>, <b>Git for Windows</b> (it includes Git Bash), <b>Python 3.12 or newer</b> and <b>AWS CLI v2</b>. Then check them in a terminal:</p>
+          <div class="code"><div class="code-title"><span>Terminal</span><button class="copy" type="button">Copy</button></div><pre><code>aws --version
+python --version
+git --version</code></pre></div>
+          <p>Extensions: <b>Python</b>. Optionally <b>AWS Toolkit</b>, which lets you browse S3, CloudWatch logs and the state machine graph without leaving VS Code.</p>
+          <p class="note">This PC already has AWS CLI 2.24, Python 3.13, Git 2.43 and VS Code with the Python extension.</p>
+        </div>
+        <div class="col idle">
+          <div class="col-h"><span class="chip con">AWS console</span></div>
+          <p class="none">Nothing to do yet.</p>
+        </div>
+      </div>
+    </article>
+
+    <article class="phase">
+      <div class="ph-head"><div class="ph-no">2</div><h3>Connect VS Code to your AWS account</h3><span class="ph-meta">one time · 10 min</span></div>
+      <div class="ph-body">
+        <div class="col">
+          <div class="col-h"><span class="chip con">AWS console</span><span>first</span></div>
+          <ol>
+            <li>Sign in. Use the root user only for this setup.</li>
+            <li><b>IAM → Users → Create user</b>, for example <code>data-engg-admin</code>.</li>
+            <li><b>Attach policies directly → AdministratorAccess</b>. That's fine for a personal demo; at work you'd get narrower permissions.</li>
+            <li>Open the user → <b>Security credentials → Create access key → Command Line Interface</b>. Copy the key and the secret. AWS shows the secret only once.</li>
+          </ol>
+          <p class="note warn">Never create access keys for the root user. Never put keys in a code file or paste them into a chat.</p>
+        </div>
+        <div class="col">
+          <div class="col-h"><span class="chip vs">VS Code</span><span>then</span></div>
+          <div class="code"><div class="code-title"><span>Terminal · Git Bash</span><button class="copy" type="button">Copy</button></div><pre><code>aws configure   <span class="c"># paste key and secret, region us-east-1, output json</span>
+aws sts get-caller-identity --query Arn --output text</code></pre></div>
+          <p>The last line should end in <code>user/data-engg-admin</code>. The key is saved in your user profile, outside the project folder.</p>
+        </div>
+      </div>
+    </article>
+
+    <article class="phase">
+      <div class="ph-head"><div class="ph-no">3</div><h3>Open the project</h3><span class="ph-meta">2 min</span></div>
+      <div class="ph-body">
+        <div class="col">
+          <div class="col-h"><span class="chip vs">VS Code</span></div>
+          <ol>
+            <li><b>File → Open Folder</b> → <code>E:\#AWS_Data_Engg</code></li>
+            <li><b>Terminal → New Terminal</b> (Ctrl+`).</li>
+            <li>Make Git Bash the default: Ctrl+Shift+P → <b>Terminal: Select Default Profile</b> → <b>Git Bash</b>. The scripts are written for it.</li>
+          </ol>
+          <div class="code"><div class="code-title"><span>Terminal · Git Bash</span><button class="copy" type="button">Copy</button></div><pre><code>pip install -r requirements.txt</code></pre></div>
+        </div>
+        <div class="col">
+          <div class="col-h"><span class="chip vs">VS Code</span><span>the files you'll work in</span></div>
+          <ul>
+            <li><code>infra/template.yaml</code>: every AWS resource</li>
+            <li><code>glue/sales_etl.py</code>: the batch cleaning job (PySpark)</li>
+            <li><code>stepfunctions/sales_pipeline.asl.json</code>: the batch workflow</li>
+            <li><code>streaming/processor/app.py</code>: the Lambda for live orders</li>
+            <li><code>streaming/producer.py</code>: sends test orders</li>
+            <li><code>data/generate_sales_data.py</code>: makes the sample CSV</li>
+            <li><code>scripts/</code>: deploy, run and clean up</li>
+          </ul>
+          <p><a href="#h-scratch">Want to write these files yourself? See Create it from scratch ↓</a></p>
+        </div>
+      </div>
+    </article>
+
+    <article class="phase">
+      <div class="ph-head"><div class="ph-no">4</div><h3>Create everything in AWS</h3><span class="ph-meta">about 4 min</span></div>
+      <div class="ph-body">
+        <div class="col">
+          <div class="col-h"><span class="chip vs">VS Code</span></div>
+          <div class="code"><div class="code-title"><span>Terminal · Git Bash</span><button class="copy" type="button">Copy</button></div><pre><code>bash scripts/deploy.sh</code></pre></div>
+          <p>It makes the sample CSV, uploads the Glue script, packages the Lambda and the workflow, creates all 19 resources from <code>template.yaml</code>, and uploads the CSV to S3.</p>
+        </div>
+        <div class="col">
+          <div class="col-h"><span class="chip con">AWS console</span></div>
+          <p><b>CloudFormation → data-engg-demo → Events</b>: resources appear one by one until the stack shows <code>CREATE_COMPLETE</code>. The <b>Resources</b> tab lists all 19.</p>
+        </div>
+      </div>
+    </article>
+
+    <article class="phase">
+      <div class="ph-head"><div class="ph-no">5</div><h3>Run the batch pipeline</h3><span class="ph-meta">4–6 min</span></div>
+      <div class="ph-body">
+        <div class="col">
+          <div class="col-h"><span class="chip vs">VS Code</span></div>
+          <div class="code"><div class="code-title"><span>Terminal · Git Bash</span><button class="copy" type="button">Copy</button></div><pre><code>bash scripts/run_pipeline.sh</code></pre></div>
+          <p>It starts one run, prints a console link, waits, and prints the result.</p>
+        </div>
+        <div class="col">
+          <div class="col-h"><span class="chip con">AWS console</span></div>
+          <ul>
+            <li>Open the printed link: <b>Graph view</b> turns green step by step.</li>
+            <li><b>Glue → sales-etl-job → Runs → Output logs</b>: <code>Raw rows: 5050 | Clean rows: 4920 | Rejected: 130</code></li>
+            <li><b>S3 → curated/sales/</b>: Parquet files in month folders.</li>
+            <li><b>Athena</b>: query <code>sales_db.sales</code>.</li>
+          </ul>
+        </div>
+      </div>
+    </article>
+
+    <article class="phase">
+      <div class="ph-head"><div class="ph-no">6</div><h3>Run the streaming pipeline</h3><span class="ph-meta">3 min</span></div>
+      <div class="ph-body">
+        <div class="col">
+          <div class="col-h"><span class="chip vs">VS Code</span></div>
+          <div class="code"><div class="code-title"><span>Terminal 1 · sends 5 orders a second for 3 minutes</span><button class="copy" type="button">Copy</button></div><pre><code>python streaming/producer.py --rate 5 --duration 180</code></pre></div>
+          <div class="code"><div class="code-title"><span>Terminal 2 · optional, live Lambda log</span><button class="copy" type="button">Copy</button></div><pre><code>export MSYS_NO_PATHCONV=1
+aws logs tail /aws/lambda/orders-stream-processor --follow --format short</code></pre></div>
+        </div>
+        <div class="col">
+          <div class="col-h"><span class="chip con">AWS console</span></div>
+          <ul>
+            <li><b>CloudWatch → Live tail</b>: each batch, and rejected orders with the reason.</li>
+            <li><b>Kinesis → orders-stream → Data viewer</b>: the raw order JSON.</li>
+            <li><b>Firehose → Monitoring</b>: records delivered to S3.</li>
+            <li><b>S3 → stream/orders/dt=today/</b>: a new file about a minute later.</li>
+            <li><b>Athena → orders_stream → Preview Table</b>: the live orders as rows.</li>
+          </ul>
+        </div>
+      </div>
+    </article>
+
+    <article class="phase">
+      <div class="ph-head"><div class="ph-no">7</div><h3>Build the dashboard</h3><span class="ph-meta">console only · 20–30 min</span></div>
+      <div class="ph-body">
+        <div class="col idle">
+          <div class="col-h"><span class="chip vs">VS Code</span></div>
+          <p class="none">Nothing to do. QuickSight has no code in this project.</p>
+        </div>
+        <div class="col">
+          <div class="col-h"><span class="chip con">AWS console</span></div>
+          <ol>
+            <li>QuickSight → <b>Manage QuickSight → Security &amp; permissions</b>: allow Athena and the <code>data-engg-demo-…</code> bucket.</li>
+            <li><b>Datasets → New → Athena</b>, workgroup <code>data-engg-demo-wg</code>: add <code>sales</code> as SPICE and <code>orders_stream</code> as Direct Query.</li>
+            <li>Create an analysis, add the visuals, then <b>Publish dashboard</b>.</li>
+          </ol>
+          <p>The explainer page has the full steps and the visuals to add.</p>
+        </div>
+      </div>
+    </article>
+
+    <article class="phase">
+      <div class="ph-head"><div class="ph-no">8</div><h3>Clean up</h3><span class="ph-meta">5 min</span></div>
+      <div class="ph-body">
+        <div class="col">
+          <div class="col-h"><span class="chip vs">VS Code</span></div>
+          <div class="code"><div class="code-title"><span>Terminal · Git Bash</span><button class="copy" type="button">Copy</button></div><pre><code>bash scripts/cleanup.sh</code></pre></div>
+          <p>Empties both buckets, then deletes the stack with all 19 resources. The Kinesis shard stops costing about $0.36 a day.</p>
+        </div>
+        <div class="col">
+          <div class="col-h"><span class="chip con">AWS console</span></div>
+          <ul>
+            <li>QuickSight: delete the dashboard, analysis and datasets. The script doesn't touch them.</li>
+            <li>IAM: deactivate the access key when the project is over.</li>
+          </ul>
+        </div>
+      </div>
+    </article>
+  </div>
+</section>
+
+<section aria-labelledby="h-scratch">
+  <h2 class="sec" id="h-scratch">Create it from scratch</h2>
+  <p class="sub">To learn it properly, build the same project yourself in a new folder. Make the folders first, then write the files in the order below. Each one depends on the one before it, and the template points at all of them. The working project has about 900 lines in total.</p>
+
+  <h3 class="step-h"><span class="k">STEP 1</span>Make the folders and empty files</h3>
+  <div class="mk">
+    <div class="mk-side">
+      <p><b>In the VS Code terminal (Git Bash)</b>, all at once. It uses a new practice folder, so the working project stays untouched.</p>
+      <div class="code"><div class="code-title"><span>Terminal · Git Bash</span><button class="copy" type="button">Copy</button></div><pre><code>mkdir -p /e/retail-data-practice &amp;&amp; cd /e/retail-data-practice
+mkdir -p infra glue stepfunctions streaming/processor data scripts
+touch infra/template.yaml glue/sales_etl.py stepfunctions/sales_pipeline.asl.json \
+      streaming/processor/app.py streaming/producer.py data/generate_sales_data.py \
+      scripts/deploy.sh scripts/run_pipeline.sh scripts/cleanup.sh \
+      requirements.txt README.md
+code .</code></pre></div>
+      <p><code>code .</code> opens the new folder in a VS Code window.</p>
+      <p><b>Or by clicking:</b> in the Explorer panel, click <b>New File</b> and type a path such as <code>infra/template.yaml</code>. VS Code creates the <code>infra</code> folder for you.</p>
+    </div>
+    <div class="mk-side">
+      <p><b>What you end up with</b></p>
+      <pre class="tree">retail-data-practice/
+├── data/generate_sales_data.py
+├── glue/sales_etl.py
+├── stepfunctions/sales_pipeline.asl.json
+├── streaming/
+│   ├── producer.py
+│   └── processor/app.py
+├── infra/template.yaml
+├── scripts/
+│   ├── deploy.sh
+│   ├── run_pipeline.sh
+│   └── cleanup.sh
+├── requirements.txt
+└── README.md</pre>
+    </div>
+  </div>
+
+  <h3 class="step-h"><span class="k">STEP 2</span>Write the files in this order</h3>
+  <p class="scale-note">The bar under each file shows its size in lines, compared with the biggest step (419 lines), so you can see where most of the work is.</p>
+  <ol class="build">
+    <li class="bitem">
+      <div class="bnum">1</div>
+      <div class="bmain">
+        <div class="bhead"><span class="bfile">data/generate_sales_data.py</span><span class="btype">Python</span><span class="blines">74 lines</span></div>
+        <div class="bar"><span style="--w:17.7%"></span></div>
+        <div class="bbody">
+          <ul>
+            <li>Uses a fixed random seed, so every run makes the same data.</li>
+            <li>Writes 5,000 orders with region, channel, product, quantity, price and date.</li>
+            <li>Adds some broken rows on purpose: blank region, bad quantity, missing date, duplicates.</li>
+          </ul>
+          <div class="btest"><p><b>Test:</b> no AWS needed. Run it and open <code>data/sales.csv</code>.</p><div class="code"><div class="code-title"><span>Terminal</span><button class="copy" type="button">Copy</button></div><pre><code>python data/generate_sales_data.py</code></pre></div></div>
+        </div>
+      </div>
+    </li>
+    <li class="bitem">
+      <div class="bnum">2</div>
+      <div class="bmain">
+        <div class="bhead"><span class="bfile">glue/sales_etl.py</span><span class="btype">PySpark</span><span class="blines">47 lines</span></div>
+        <div class="bar"><span style="--w:11.2%"></span></div>
+        <div class="bbody">
+          <ul>
+            <li>Reads the input and output paths it's given (<code>RAW_PATH</code>, <code>CURATED_PATH</code>), then reads the CSV.</li>
+            <li>Cleans it: trims and fixes the case of text, converts quantity and price to numbers, drops bad rows and duplicate order IDs.</li>
+            <li>Adds <code>total_amount</code>, <code>order_year</code> and <code>order_month</code>, then writes Parquet split into year and month folders.</li>
+          </ul>
+          <div class="btest"><p><b>Test:</b> it runs inside AWS Glue, so test it after the first deploy: Glue → Runs → <b>Output logs</b>.</p></div>
+        </div>
+      </div>
+    </li>
+    <li class="bitem">
+      <div class="bnum">3</div>
+      <div class="bmain">
+        <div class="bhead"><span class="bfile">stepfunctions/sales_pipeline.asl.json</span><span class="btype">JSON</span><span class="blines">133 lines</span></div>
+        <div class="bar"><span style="--w:31.7%"></span></div>
+        <div class="bbody">
+          <ul>
+            <li>The steps: run the Glue job and wait → start the crawler → check it every 30 seconds → run the Athena row count → send the success or failure email.</li>
+            <li>Retry and Catch on the Glue step, so a failure still sends an email.</li>
+            <li>Uses placeholders such as <code>${GlueJobName}</code> instead of real names; CloudFormation fills them in.</li>
+          </ul>
+          <div class="btest"><p><b>Tip:</b> you don't have to type this by hand. Drag the steps together in <b>Workflow Studio</b> (Step Functions in the console), copy the JSON it generates into this file, and swap the real names for the placeholders.</p></div>
+        </div>
+      </div>
+    </li>
+    <li class="bitem">
+      <div class="bnum">4</div>
+      <div class="bmain">
+        <div class="bhead"><span class="bfile">streaming/processor/app.py</span><span class="btype">Python · Lambda</span><span class="blines">104 lines</span></div>
+        <div class="bar"><span style="--w:24.8%"></span></div>
+        <div class="bbody">
+          <ul>
+            <li><code>handler(event, context)</code> takes each Kinesis record and decodes it from base64 into JSON.</li>
+            <li>Validates the order and adds <code>total_amount</code>, <code>is_high_value</code> and <code>latency_ms</code>.</li>
+            <li>Sends good orders to Firehose in batches, an SNS alert for orders of $2,500 or more, and prints a metrics line for CloudWatch.</li>
+          </ul>
+          <div class="btest"><p><b>Test:</b> after deploy, run the producer and watch the Lambda's CloudWatch logs.</p></div>
+        </div>
+      </div>
+    </li>
+    <li class="bitem">
+      <div class="bnum">5</div>
+      <div class="bmain">
+        <div class="bhead"><span class="bfile">streaming/producer.py</span><span class="btype">Python</span><span class="blines">76 lines</span></div>
+        <div class="bar"><span style="--w:18.1%"></span></div>
+        <div class="bbody">
+          <ul>
+            <li>A loop that sends fake orders to Kinesis with <code>put_records</code>.</li>
+            <li><code>--rate</code> sets orders per second and <code>--duration</code> sets how long it runs.</li>
+            <li>About 4% of the orders are broken on purpose, so you can see them rejected.</li>
+          </ul>
+          <div class="btest"><p><b>Test:</b> after deploy, send 30 seconds of orders.</p><div class="code"><div class="code-title"><span>Terminal</span><button class="copy" type="button">Copy</button></div><pre><code>python streaming/producer.py --rate 5 --duration 30</code></pre></div></div>
+        </div>
+      </div>
+    </li>
+    <li class="bitem">
+      <div class="bnum">6</div>
+      <div class="bmain">
+        <div class="bhead"><span class="bfile">infra/template.yaml + scripts/deploy.sh</span><span class="btype">YAML · Bash</span><span class="blines">375 + 44 lines</span></div>
+        <div class="bar"><span style="--w:100%"></span></div>
+        <div class="bbody">
+          <ul>
+            <li>Write these two together. This is the biggest step.</li>
+            <li><b>deploy.sh</b> generates the data, uploads the Glue script, runs <code>aws cloudformation package</code> and <code>deploy</code>, then uploads the CSV.</li>
+            <li><b>template.yaml</b> has 3 parameters, 19 resources and 6 outputs. Write it one group at a time:</li>
+            <li><b>Storage:</b> S3 bucket, Glue database, <code>orders_stream</code> table, Athena workgroup, SNS topic.</li>
+            <li><b>Batch:</b> Glue role, job and crawler; Step Functions role and state machine; Scheduler role and schedule.</li>
+            <li><b>Streaming:</b> Kinesis; Firehose role and stream; Lambda role, log group, function and trigger.</li>
+          </ul>
+          <div class="btest">
+            <p><b>Test:</b> deploy after each group. When something is wrong, CloudFormation's error names the resource that failed.</p>
+            <div class="code"><div class="code-title"><span>Terminal</span><button class="copy" type="button">Copy</button></div><pre><code>bash scripts/deploy.sh</code></pre></div>
+            <p><b>Tip:</b> <b>Infrastructure Composer</b>, in the console or in VS Code with the AWS Toolkit extension, lets you drag resources onto a canvas and generates YAML you can start from.</p>
+          </div>
+        </div>
+      </div>
+    </li>
+    <li class="bitem">
+      <div class="bnum">7</div>
+      <div class="bmain">
+        <div class="bhead"><span class="bfile">scripts/run_pipeline.sh + cleanup.sh</span><span class="btype">Bash</span><span class="blines">23 + 19 lines</span></div>
+        <div class="bar"><span style="--w:10%"></span></div>
+        <div class="bbody">
+          <ul>
+            <li><b>run_pipeline.sh</b> starts a run and checks its status every 20 seconds until it finishes.</li>
+            <li><b>cleanup.sh</b> empties the bucket and deletes the stack.</li>
+            <li>Start every script with <code>export MSYS_NO_PATHCONV=1</code>. Without it, Git Bash turns paths that start with <code>/</code> into Windows paths.</li>
+          </ul>
+          <div class="btest"><p><b>Test:</b> <code>bash scripts/run_pipeline.sh</code> should end with <b>Finished: SUCCEEDED</b>. Run <code>cleanup.sh</code> only when you're done.</p></div>
+        </div>
+      </div>
+    </li>
+    <li class="bitem">
+      <div class="bnum">8</div>
+      <div class="bmain">
+        <div class="bhead"><span class="bfile">requirements.txt + README.md</span><span class="btype">Text</span><span class="blines">1 line + notes</span></div>
+        <div class="bar"><span style="--w:0.3%"></span></div>
+        <div class="bbody">
+          <ul>
+            <li><b>requirements.txt</b> holds one line: <code>boto3&gt;=1.34</code>.</li>
+            <li><b>README.md</b> says what the project is, what each folder holds, and the commands to run it.</li>
+          </ul>
+          <div class="btest"><p><b>Test:</b> <code>pip install -r requirements.txt</code> runs without errors.</p></div>
+        </div>
+      </div>
+    </li>
+  </ol>
+  <p class="note" style="margin-top:14px"><b>Shortcut:</b> writing all of this from nothing takes a learner a few days. A faster way to learn it is to open each working file in <code>E:\#AWS_Data_Engg</code> in this same order, read it, and retype or change it in your practice folder.</p>
+</section>
+
+<section aria-labelledby="h-change">
+  <h2 class="sec" id="h-change">Changing something: the everyday loop</h2>
+  <p class="sub">Edit one file in VS Code, deploy, run, then check the result in the console.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>You want to</th><th>Edit in VS Code</th><th>Then run</th><th>Check in the console</th></tr></thead>
+    <tbody>
+      <tr><td class="task">Change how the daily file is cleaned</td><td><code>glue/sales_etl.py</code></td><td><code>deploy.sh</code>, then <code>run_pipeline.sh</code></td><td>Glue → Runs → Output logs</td></tr>
+      <tr><td class="task">Change how live orders are checked or enriched</td><td><code>streaming/processor/app.py</code></td><td><code>deploy.sh</code>, then <code>producer.py</code></td><td>CloudWatch logs, Lambda → Monitor</td></tr>
+      <tr><td class="task">Add or change a workflow step</td><td><code>stepfunctions/sales_pipeline.asl.json</code></td><td><code>deploy.sh</code>, then <code>run_pipeline.sh</code></td><td>Step Functions → Graph view</td></tr>
+      <tr><td class="task">Add a resource or change a setting, such as the Firehose buffer</td><td><code>infra/template.yaml</code></td><td><code>deploy.sh</code></td><td>CloudFormation → Events</td></tr>
+      <tr><td class="task">Change the sample data</td><td><code>data/generate_sales_data.py</code></td><td><code>deploy.sh</code> (it regenerates and uploads the CSV), then <code>run_pipeline.sh</code></td><td>S3 raw folder, Glue output logs</td></tr>
+      <tr><td class="task">Change a chart</td><td>Nothing</td><td>Nothing</td><td>QuickSight → the analysis → Publish again</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section aria-labelledby="h-rules">
+  <h2 class="sec" id="h-rules">Good habits</h2>
+  <div class="rules">
+    <div class="rule">
+      <h3>Can I edit in the console instead?</h3>
+      <p>You can try things there. Glue has a script editor, Step Functions has Workflow Studio, and Lambda has a code editor. But VS Code holds the real version. The next <code>deploy.sh</code> can overwrite a console edit, and until then the code and what's running don't match. That mismatch is called drift.</p>
+      <p>So experiment in the console if you like, then copy the change into VS Code and deploy.</p>
+    </div>
+    <div class="rule">
+      <h3>Fine to do in the console</h3>
+      <ul>
+        <li>Start a run or stop one</li>
+        <li>Read logs, metrics and files</li>
+        <li>Run Athena queries</li>
+        <li>Build and publish QuickSight dashboards</li>
+        <li>Subscribe an email to SNS</li>
+      </ul>
+    </div>
+    <div class="rule">
+      <h3>How a real team works</h3>
+      <ul>
+        <li>The code lives in Git. This folder isn't a Git repository yet; <code>git init</code> starts one.</li>
+        <li>Changes go through a pull request and a review.</li>
+        <li>A CI/CD pipeline (GitHub Actions or CodePipeline) runs the deploy into dev, test and prod accounts.</li>
+        <li>People sign in through IAM Identity Center instead of long-lived access keys, and mostly read the console.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section aria-labelledby="h-rel">
+  <h2 class="sec" id="h-rel">The other pages for this project</h2>
+  <div class="related">
+    <a class="rel" href="https://claude.ai/artifact/CNgQpH7itZHaxovj4REQDM" target="_blank" rel="noopener"><b>Explainer ↗</b><span>Architecture, each service's purpose, test results and Q&amp;A</span></a>
+    <a class="rel" href="https://claude.ai/artifact/CQShcPTTZpp5bv2P5FZoDg" target="_blank" rel="noopener"><b>Console map ↗</b><span>Clickable flow: each box opens that service in the console</span></a>
+    <a class="rel" href="https://claude.ai/artifact/TPM39DwaWUdRgiMkX9U7by" target="_blank" rel="noopener"><b>Demo script ↗</b><span>What to open, run and say when you present it live</span></a>
+  </div>
+</section>
+</main>
+
+<footer class="wrap">Commands are for Git Bash in the VS Code terminal, run from the project folder. Region us-east-1.</footer>
+
+<script>
+document.querySelectorAll('.code').forEach((block) => {
+  const btn = block.querySelector('.copy');
+  const code = block.querySelector('code');
+  const done = (msg) => { btn.textContent = msg; setTimeout(() => { btn.textContent = 'Copy'; }, 1600); };
+  btn.addEventListener('click', () => {
+    const text = [...code.childNodes].filter((n) => !(n.nodeType === 1 && n.classList.contains('c'))).map((n) => n.textContent).join('').replace(/[ \t]+$/gm, '');
+    const fallback = () => { const r = document.createRange(); r.selectNodeContents(code); const s = getSelection(); s.removeAllRanges(); s.addRange(r); done('Press Ctrl+C'); };
+    try { navigator.clipboard.writeText(text).then(() => done('Copied'), fallback); } catch (e) { fallback(); }
+  });
+});
+</script>

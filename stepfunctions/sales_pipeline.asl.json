@@ -1,0 +1,133 @@
+{
+  "Comment": "Sales batch pipeline: Glue ETL -> Glue Crawler -> Athena validation -> SNS notification",
+  "StartAt": "Run Glue ETL Job",
+  "States": {
+    "Run Glue ETL Job": {
+      "Type": "Task",
+      "Comment": "Raw CSV -> cleaned Parquet. '.sync' makes Step Functions wait until the job finishes.",
+      "Resource": "arn:aws:states:::glue:startJobRun.sync",
+      "Parameters": { "JobName": "${GlueJobName}" },
+      "ResultPath": "$.glueJob",
+      "Retry": [
+        { "ErrorEquals": ["States.TaskFailed"], "IntervalSeconds": 30, "MaxAttempts": 1, "BackoffRate": 2 }
+      ],
+      "Catch": [
+        { "ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "Notify Failure" }
+      ],
+      "Next": "Start Crawler"
+    },
+    "Start Crawler": {
+      "Type": "Task",
+      "Comment": "Registers the new Parquet files and partitions in the Glue Data Catalog.",
+      "Resource": "arn:aws:states:::aws-sdk:glue:startCrawler",
+      "Parameters": { "Name": "${CrawlerName}" },
+      "ResultPath": null,
+      "Catch": [
+        { "ErrorEquals": ["Glue.CrawlerRunningException"], "ResultPath": null, "Next": "Wait For Crawler" },
+        { "ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "Notify Failure" }
+      ],
+      "Next": "Wait For Crawler"
+    },
+    "Wait For Crawler": {
+      "Type": "Wait",
+      "Seconds": 30,
+      "Next": "Get Crawler Status"
+    },
+    "Get Crawler Status": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::aws-sdk:glue:getCrawler",
+      "Parameters": { "Name": "${CrawlerName}" },
+      "ResultPath": "$.crawler",
+      "Catch": [
+        { "ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "Notify Failure" }
+      ],
+      "Next": "Crawler Finished?"
+    },
+    "Crawler Finished?": {
+      "Type": "Choice",
+      "Choices": [
+        { "Not": { "Variable": "$.crawler.Crawler.State", "StringEquals": "READY" }, "Next": "Wait For Crawler" },
+        { "Variable": "$.crawler.Crawler.LastCrawl.Status", "StringEquals": "SUCCEEDED", "Next": "Validate Data With Athena" }
+      ],
+      "Default": "Crawler Failed"
+    },
+    "Crawler Failed": {
+      "Type": "Pass",
+      "Result": { "Error": "CrawlerFailed", "Cause": "The Glue crawler did not succeed - check its CloudWatch logs." },
+      "ResultPath": "$.error",
+      "Next": "Notify Failure"
+    },
+    "Validate Data With Athena": {
+      "Type": "Task",
+      "Comment": "Data quality check: count rows and total revenue in the curated table.",
+      "Resource": "arn:aws:states:::athena:startQueryExecution.sync",
+      "Parameters": {
+        "QueryString": "SELECT COUNT(*) AS row_count, CAST(SUM(total_amount) AS VARCHAR) AS revenue FROM sales",
+        "QueryExecutionContext": { "Database": "${DatabaseName}" },
+        "WorkGroup": "${WorkGroup}"
+      },
+      "ResultPath": "$.athena",
+      "Catch": [
+        { "ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "Notify Failure" }
+      ],
+      "Next": "Get Validation Result"
+    },
+    "Get Validation Result": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::athena:getQueryResults",
+      "Parameters": { "QueryExecutionId.$": "$.athena.QueryExecution.QueryExecutionId" },
+      "ResultSelector": {
+        "rowCount.$": "States.StringToJson($.ResultSet.Rows[1].Data[0].VarCharValue)",
+        "revenue.$": "$.ResultSet.Rows[1].Data[1].VarCharValue"
+      },
+      "ResultPath": "$.validation",
+      "Catch": [
+        { "ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "Notify Failure" }
+      ],
+      "Next": "Has Data?"
+    },
+    "Has Data?": {
+      "Type": "Choice",
+      "Choices": [
+        { "Variable": "$.validation.rowCount", "NumericGreaterThan": 0, "Next": "Notify Success" }
+      ],
+      "Default": "No Data Found"
+    },
+    "No Data Found": {
+      "Type": "Pass",
+      "Result": { "Error": "NoData", "Cause": "Athena validation found 0 rows in the sales table." },
+      "ResultPath": "$.error",
+      "Next": "Notify Failure"
+    },
+    "Notify Success": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::sns:publish",
+      "Parameters": {
+        "TopicArn": "${AlertsTopicArn}",
+        "Subject": "Sales pipeline succeeded",
+        "Message.$": "States.Format('Sales pipeline succeeded. Rows loaded: {}. Total revenue: {}.', $.validation.rowCount, $.validation.revenue)"
+      },
+      "ResultPath": null,
+      "Next": "Pipeline Succeeded"
+    },
+    "Pipeline Succeeded": {
+      "Type": "Succeed"
+    },
+    "Notify Failure": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::sns:publish",
+      "Parameters": {
+        "TopicArn": "${AlertsTopicArn}",
+        "Subject": "Sales pipeline FAILED",
+        "Message.$": "States.Format('Sales pipeline failed. Error: {}. Cause: {}', $.error.Error, $.error.Cause)"
+      },
+      "ResultPath": null,
+      "Next": "Pipeline Failed"
+    },
+    "Pipeline Failed": {
+      "Type": "Fail",
+      "ErrorPath": "$.error.Error",
+      "CausePath": "$.error.Cause"
+    }
+  }
+}

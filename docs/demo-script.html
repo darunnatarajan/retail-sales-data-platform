@@ -1,0 +1,790 @@
+<title>Retail Sales Demo Script</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..800&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: a presenter's run sheet. Sticky pace clock on top, then prep, then numbered cue cards
+   (Show / Do / Say / Expect) in show order. Palette and type match the project's explainer page. */
+:root{
+  --bg:#F2F5F8; --surface:#FFFFFF; --surface-2:#E8EDF2; --ink:#0F1B2A; --ink-2:#435166; --muted:#66758A; --line:#D3DBE4;
+  --batch:#0A7FA6; --batch-wash:rgba(10,127,166,.09); --stream:#C2410C; --stream-wash:rgba(194,65,12,.09);
+  --ok:#15803D; --ok-wash:rgba(21,128,61,.11); --bad:#B42318; --bad-wash:rgba(180,35,24,.10);
+  --btn:#0F1B2A; --btn-ink:#FFFFFF; --shadow:0 1px 2px rgba(15,27,42,.10),0 4px 14px rgba(15,27,42,.06);
+  --code-bg:#0F1B2A; --code-ink:#DCE6F2; --code-muted:#8496AE; --code-line:#22324A;
+  --f-display:"Archivo","Arial Narrow",system-ui,sans-serif;
+  --f-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,"Cascadia Mono",Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0B111C; --surface:#111A2B; --surface-2:#18243A; --ink:#E6EDF5; --ink-2:#AAB7C8; --muted:#8696AB; --line:#26344C;
+    --batch:#1DA2C2; --batch-wash:rgba(29,162,194,.13); --stream:#E8681E; --stream-wash:rgba(232,104,30,.13);
+    --ok:#3FB96B; --ok-wash:rgba(63,185,107,.15); --bad:#F0695B; --bad-wash:rgba(240,105,91,.15);
+    --btn:#E6EDF5; --btn-ink:#0B111C; --shadow:0 1px 2px rgba(0,0,0,.4),0 4px 14px rgba(0,0,0,.25);
+    --code-bg:#070C15; --code-ink:#DCE6F2; --code-muted:#7D8FA8; --code-line:#1C2A40;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0B111C; --surface:#111A2B; --surface-2:#18243A; --ink:#E6EDF5; --ink-2:#AAB7C8; --muted:#8696AB; --line:#26344C;
+  --batch:#1DA2C2; --batch-wash:rgba(29,162,194,.13); --stream:#E8681E; --stream-wash:rgba(232,104,30,.13);
+  --ok:#3FB96B; --ok-wash:rgba(63,185,107,.15); --bad:#F0695B; --bad-wash:rgba(240,105,91,.15);
+  --btn:#E6EDF5; --btn-ink:#0B111C; --shadow:0 1px 2px rgba(0,0,0,.4),0 4px 14px rgba(0,0,0,.25);
+  --code-bg:#070C15; --code-ink:#DCE6F2; --code-muted:#7D8FA8; --code-line:#1C2A40;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+@media (prefers-reduced-motion: no-preference){ html{scroll-behavior:smooth} }
+body{background:var(--bg);color:var(--ink);font:400 16px/1.6 var(--f-body);-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:var(--surface)}
+a{color:inherit;text-decoration-color:var(--muted);text-underline-offset:3px}
+a:hover{text-decoration-color:var(--ink)}
+:focus-visible{outline:2px solid var(--batch);outline-offset:2px;border-radius:3px}
+code{font-family:var(--f-mono);font-size:.88em}
+p code,li code,td code,dd code{background:var(--surface-2);padding:1px 5px;border-radius:4px;word-break:break-word}
+.wrap{max-width:960px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+
+/* ---------- presenter bar ---------- */
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--surface);border-bottom:1px solid var(--line);box-shadow:var(--shadow)}
+.bar .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px;padding-block:10px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{font:600 13px/1 var(--f-body);padding:9px 12px;border:0;background:transparent;color:var(--ink-2);cursor:pointer}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed="true"]{background:var(--btn);color:var(--btn-ink)}
+.clockbox{display:flex;align-items:baseline;gap:8px}
+.clock{font:600 30px/1 var(--f-mono);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.clock-of{font:500 14px/1 var(--f-mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.status{flex:1 1 260px;min-width:0;display:flex;flex-direction:column;gap:3px;font-size:13.5px;line-height:1.35}
+.status .now{font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.status .next{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pace{display:inline-flex;align-items:center;gap:6px;font:600 12px/1 var(--f-mono);text-transform:uppercase;letter-spacing:.06em;padding:6px 9px;border-radius:999px;background:var(--surface-2);color:var(--ink-2);white-space:nowrap}
+.pace::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.pace.ok{background:var(--ok-wash);color:var(--ok)}
+.pace.bad{background:var(--bad-wash);color:var(--bad)}
+.controls{display:flex;gap:8px;flex-wrap:wrap}
+.btn{font:600 14px/1 var(--f-body);padding:10px 14px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:var(--ink-2)}
+.btn.primary{background:var(--btn);color:var(--btn-ink);border-color:var(--btn);min-width:84px}
+.btn.warn{border-color:var(--bad);color:var(--bad)}
+
+/* ---------- header ---------- */
+header.top{padding-block:40px 8px}
+.eyebrow{font:600 12px/1.2 var(--f-mono);text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin:0 0 10px}
+h1{font:800 clamp(34px,6vw,54px)/1.02 var(--f-display);font-stretch:82%;letter-spacing:-.01em;margin:0 0 14px;text-wrap:balance}
+.lede{font-size:18px;color:var(--ink-2);max-width:62ch;margin:0 0 18px}
+.facts{display:flex;flex-wrap:wrap;gap:8px 22px;margin:0;padding:0;list-style:none;font:500 13.5px/1.4 var(--f-mono);color:var(--ink-2)}
+.facts b{color:var(--ink);font-weight:600}
+
+section{padding-block:34px 6px}
+h2{font:750 28px/1.1 var(--f-display);font-stretch:88%;margin:0 0 6px;text-wrap:balance}
+.sub{color:var(--ink-2);margin:0 0 20px;max-width:66ch}
+h3{font:700 20px/1.2 var(--f-display);font-stretch:92%;margin:0;text-wrap:balance}
+h4{font:600 13px/1.2 var(--f-mono);text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:26px 0 10px}
+
+/* agenda */
+.agenda{list-style:none;margin:22px 0 0;padding:16px 18px;background:var(--surface);border:1px solid var(--line);border-radius:10px;columns:2 300px;column-gap:34px}
+.agenda li{break-inside:avoid}
+.agenda a{display:grid;grid-template-columns:26px 1fr auto;gap:10px;align-items:baseline;padding:5px 0;text-decoration:none;border-bottom:1px dashed var(--line)}
+.agenda a:hover .t-title{text-decoration:underline;text-underline-offset:3px}
+.agenda .t-no{font:600 13px/1 var(--f-mono);color:var(--muted)}
+.agenda .t-title{font-size:14.5px;line-height:1.35;min-width:0}
+.agenda .t-time{font:500 13px/1 var(--f-mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.agenda li.is-done .t-title{color:var(--muted);text-decoration:line-through}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;vertical-align:1px;background:var(--line)}
+.dot.batch{background:var(--batch)} .dot.stream{background:var(--stream)}
+.dot.both{background:linear-gradient(90deg,var(--batch) 50%,var(--stream) 50%)}
+
+/* checklists */
+.checklist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.checklist>li{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px;display:grid;grid-template-columns:24px minmax(0,1fr);gap:4px 12px}
+.checklist input{width:18px;height:18px;margin:3px 0 0;accent-color:var(--ok)}
+.checklist label{font-weight:600;cursor:pointer}
+.checklist .body{grid-column:2;color:var(--ink-2);font-size:15px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.checklist .body p{margin:0}
+.checklist>li.checked label{color:var(--muted);text-decoration:line-through}
+
+/* tables */
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th,td{text-align:left;vertical-align:top;padding:10px 14px;border-bottom:1px solid var(--line)}
+tr:last-child td{border-bottom:0}
+th{font:600 12px/1.2 var(--f-mono);text-transform:uppercase;letter-spacing:.07em;color:var(--muted);background:var(--surface-2)}
+td.n{font:600 13px/1.5 var(--f-mono);color:var(--muted);width:36px}
+td .where{color:var(--muted);font-size:13px}
+
+/* numbers */
+.nums{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.num{background:var(--surface);padding:14px 16px;display:flex;flex-direction:column;gap:4px}
+.num b{font:700 24px/1.1 var(--f-display);font-stretch:90%;font-variant-numeric:tabular-nums}
+.num span{font-size:13.5px;color:var(--ink-2);line-height:1.4}
+.num.batch b{color:var(--batch)} .num.stream b{color:var(--stream)}
+.fine{font-size:13.5px;color:var(--muted);margin:10px 0 0}
+
+/* swimlane */
+.lanes{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px 16px 12px}
+.lanes-inner{min-width:820px;display:grid;grid-template-columns:132px minmax(0,1fr);row-gap:8px;column-gap:12px;align-items:center}
+.lane-label{font:600 12px/1.25 var(--f-mono);text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.track{position:relative;height:32px;background-image:linear-gradient(to right,var(--line) 1px,transparent 1px);background-size:calc(100% / 12) 100%;border-right:1px solid var(--line)}
+.seg-bar{position:absolute;top:3px;bottom:3px;left:calc(var(--s) * 100% / 12);width:calc(var(--d) * 100% / 12);border:1px solid var(--line);border-radius:5px;background:var(--surface-2);color:var(--ink);font:500 12px/1 var(--f-body);display:flex;align-items:center;padding:0 5px;white-space:nowrap;overflow:hidden}
+.seg-bar.batch{background:var(--batch-wash);border-color:var(--batch)}
+.seg-bar.stream{background:var(--stream-wash);border-color:var(--stream)}
+.seg-bar b{font-family:var(--f-mono);font-weight:600;margin-right:5px;color:var(--ink-2)}
+.mark{position:absolute;top:50%;left:calc(var(--s) * 100% / 12);width:10px;height:10px;transform:translate(-50%,-50%) rotate(45deg);background:var(--stream);border-radius:2px}
+.axis{position:relative;height:18px}
+.axis span{position:absolute;left:calc(var(--s) * 100% / 12);transform:translateX(-50%);font:500 11.5px/1 var(--f-mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.axis span:first-child{transform:none}
+.axis span:last-child{transform:translateX(-100%)}
+.lane-note{grid-column:1 / -1;font-size:13.5px;color:var(--ink-2);margin:6px 0 0;line-height:1.5}
+
+/* step cards */
+.steps{display:flex;flex-direction:column;gap:14px;margin-top:22px}
+.step{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px 20px 20px;scroll-margin-top:110px;transition:opacity .2s,border-color .2s,box-shadow .2s}
+.step.is-now{border-color:var(--ink-2);box-shadow:0 0 0 1px var(--ink-2),var(--shadow)}
+.step.is-done{opacity:.58}
+.step-head{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 16px;align-items:start;margin-bottom:14px}
+.step-no{grid-row:span 2;width:44px;height:44px;border-radius:10px;background:var(--surface-2);display:grid;place-items:center;font:800 22px/1 var(--f-display);font-stretch:85%}
+.step.is-done .step-no{background:var(--ok-wash);color:var(--ok)}
+.step-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;font:500 13px/1.3 var(--f-mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.step-meta .when{color:var(--ink);font-weight:600}
+.chip{font:600 11.5px/1 var(--f-mono);text-transform:uppercase;letter-spacing:.06em;padding:4px 7px;border-radius:5px}
+.chip.batch{background:var(--batch-wash);color:var(--batch)}
+.chip.stream{background:var(--stream-wash);color:var(--stream)}
+.chip.both{background:var(--surface-2);color:var(--ink-2)}
+.now-chip{display:none;background:var(--btn);color:var(--btn-ink)}
+.step.is-now .now-chip{display:inline-block}
+.step-head h3{grid-column:2}
+.done{grid-row:1 / span 2;grid-column:3;display:flex;align-items:center;gap:7px;font-size:13.5px;font-weight:600;color:var(--ink-2);cursor:pointer;padding:6px 10px;border:1px solid var(--line);border-radius:8px;user-select:none}
+.done input{width:16px;height:16px;margin:0;accent-color:var(--ok)}
+
+.cues{display:grid;grid-template-columns:72px minmax(0,1fr);gap:12px 16px;margin:0}
+.cues dt{font:600 11.5px/1 var(--f-mono);text-transform:uppercase;letter-spacing:.09em;color:var(--muted);padding-top:6px}
+.cues dd{margin:0;min-width:0;display:flex;flex-direction:column;gap:10px;font-size:15.5px;color:var(--ink-2)}
+.cues dd p{margin:0}
+.cues dd ol,.cues dd ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px}
+.cues dd b{color:var(--ink);font-weight:600}
+.say{background:var(--surface-2);border-radius:8px;padding:12px 16px 12px 34px;position:relative;color:var(--ink) !important;font-size:16.5px !important;line-height:1.55}
+.say::before{content:"\201C";position:absolute;left:11px;top:4px;font:800 32px/1 var(--f-display);color:var(--muted)}
+.note{font-size:14px;padding:9px 12px;border-radius:8px;background:var(--surface-2);color:var(--ink-2)}
+.note.warn{background:var(--bad-wash);color:var(--ink)}
+.note strong{font-weight:600}
+
+/* code */
+.code{background:var(--code-bg);border-radius:8px;overflow:hidden;min-width:0}
+.code-title{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 8px 6px 14px;border-bottom:1px solid var(--code-line);font:500 12px/1.2 var(--f-mono);color:var(--code-muted)}
+.copy{font:600 12px/1 var(--f-body);color:var(--code-ink);background:transparent;border:1px solid var(--code-line);border-radius:6px;padding:6px 9px;cursor:pointer}
+.copy:hover{border-color:var(--code-muted)}
+.code pre{margin:0;padding:12px 14px;overflow-x:auto}
+.code code{font:400 13.5px/1.6 var(--f-mono);color:var(--code-ink);white-space:pre}
+
+footer{padding-block:40px 60px;color:var(--muted);font-size:13.5px}
+
+@media (max-width:640px){
+  .clock{font-size:26px}
+  .cues{grid-template-columns:1fr;gap:4px}
+  .cues dt{padding-top:10px}
+  .step{padding:16px}
+  .step-head{grid-template-columns:auto minmax(0,1fr)}
+  .done{grid-row:auto;grid-column:1 / -1;justify-self:start;margin-top:8px}
+  .step{scroll-margin-top:170px}
+}
+@media (prefers-reduced-motion: reduce){ .step{transition:none} }
+</style>
+
+<div class="bar" role="region" aria-label="Presenter clock">
+  <div class="wrap">
+    <div class="seg" role="group" aria-label="Demo length">
+      <button type="button" id="mode-full" aria-pressed="true">30 min</button>
+      <button type="button" id="mode-short" aria-pressed="false">10 min</button>
+    </div>
+    <div class="clockbox"><span class="clock" id="clock" aria-live="off">0:00</span><span class="clock-of" id="clock-of">/ 30:00</span></div>
+    <div class="status">
+      <span class="now" id="st-now">Now: 1 · Start with the problem and the picture</span>
+      <span class="next" id="st-next">Next: 2 · Show the raw data at 3:00</span>
+    </div>
+    <span class="pace" id="pace">Not started</span>
+    <div class="controls">
+      <button type="button" class="btn primary" id="btn-start">Start</button>
+      <button type="button" class="btn" id="btn-next" title="Shortcut: N">Step done</button>
+      <button type="button" class="btn" id="btn-reset">Reset</button>
+    </div>
+  </div>
+</div>
+
+<header class="top wrap">
+  <p class="eyebrow">Retail Sales Data Platform · live demo</p>
+  <h1>Retail Sales Demo Script</h1>
+  <p class="lede">What to open, what to run, what to say and what should appear, in the order you present it. Keep this page on your second screen or phone, press <b>Start</b> when you begin, and the clock tells you whether you're on time. The slides for your audience are the <a href="https://claude.ai/artifact/CNgQpH7itZHaxovj4REQDM" target="_blank" rel="noopener">explainer page</a>.</p>
+  <ul class="facts">
+    <li><b id="f-len">30 min</b> show</li>
+    <li><b id="f-steps">12</b> steps</li>
+    <li><b>3</b> Git Bash windows</li>
+    <li><b>8</b> browser tabs</li>
+    <li>region <b>us-east-1</b></li>
+  </ul>
+  <ol class="agenda" id="agenda">
+    <li data-step="1"><a href="#step-1"><span class="t-no">1</span><span class="t-title"><span class="dot"></span>Start with the problem and the picture</span><span class="t-time">0:00</span></a></li>
+    <li data-step="2"><a href="#step-2"><span class="t-no">2</span><span class="t-title"><span class="dot"></span>Show the raw data</span><span class="t-time">3:00</span></a></li>
+    <li data-step="3"><a href="#step-3"><span class="t-no">3</span><span class="t-title"><span class="dot"></span>Show that it's all code</span><span class="t-time">5:00</span></a></li>
+    <li data-step="4"><a href="#step-4"><span class="t-no">4</span><span class="t-title"><span class="dot batch"></span>Start the batch pipeline</span><span class="t-time">6:00</span></a></li>
+    <li data-step="5"><a href="#step-5"><span class="t-no">5</span><span class="t-title"><span class="dot stream"></span>Send live orders through the stream</span><span class="t-time">8:00</span></a></li>
+    <li data-step="6"><a href="#step-6"><span class="t-no">6</span><span class="t-title"><span class="dot batch"></span>Come back to the batch run</span><span class="t-time">12:00</span></a></li>
+    <li data-step="7"><a href="#step-7"><span class="t-no">7</span><span class="t-title"><span class="dot both"></span>Query both paths with SQL</span><span class="t-time">15:00</span></a></li>
+    <li data-step="8"><a href="#step-8"><span class="t-no">8</span><span class="t-title"><span class="dot stream"></span>Show it's monitored</span><span class="t-time">18:00</span></a></li>
+    <li data-step="9"><a href="#step-9"><span class="t-no">9</span><span class="t-title"><span class="dot both"></span>Open the dashboard</span><span class="t-time">20:00</span></a></li>
+    <li data-step="10"><a href="#step-10"><span class="t-no">10</span><span class="t-title"><span class="dot"></span>Show what happens when it breaks</span><span class="t-time">23:00</span></a></li>
+    <li data-step="11"><a href="#step-11"><span class="t-no">11</span><span class="t-title"><span class="dot"></span>Production readiness and cost</span><span class="t-time">25:00</span></a></li>
+    <li data-step="12"><a href="#step-12"><span class="t-no">12</span><span class="t-title"><span class="dot"></span>Questions</span><span class="t-time">27:00</span></a></li>
+  </ol>
+</header>
+
+<main class="wrap">
+
+<section id="prep" aria-labelledby="prep-h">
+  <h2 id="prep-h">Before the demo</h2>
+  <p class="sub">Do the first list the day before and the second list 15 minutes before you start. Ticks are saved in this browser.</p>
+
+  <h4>The day before</h4>
+  <ul class="checklist">
+    <li><input type="checkbox" id="prep-1"><label for="prep-1">Check the stack is still deployed</label>
+      <div class="body">
+        <div class="code"><div class="code-title"><span>Git Bash</span><button class="copy" type="button">Copy</button></div><pre><code>aws cloudformation describe-stacks --stack-name data-engg-demo --query "Stacks[0].StackStatus" --output text</code></pre></div>
+        <p>It should print <code>CREATE_COMPLETE</code> or <code>UPDATE_COMPLETE</code>. If it says the stack does not exist, run <code>bash scripts/deploy.sh</code> (about 4 minutes).</p>
+      </div></li>
+    <li><input type="checkbox" id="prep-2"><label for="prep-2">Subscribe your email to the alerts</label>
+      <div class="body">
+        <div class="code"><div class="code-title"><span>Git Bash · put your own address at the end</span><button class="copy" type="button">Copy</button></div><pre><code>TOPIC=$(aws cloudformation describe-stacks --stack-name data-engg-demo \
+  --query "Stacks[0].Outputs[?OutputKey=='AlertsTopicArn'].OutputValue" --output text)
+aws sns subscribe --topic-arn "$TOPIC" --protocol email --notification-endpoint you@example.com</code></pre></div>
+        <p>Open the email from AWS Notifications and click <b>Confirm subscription</b>. Without this, the email moments in steps 5 and 6 don't happen.</p>
+      </div></li>
+    <li><input type="checkbox" id="prep-3"><label for="prep-3">Build the QuickSight dashboard</label>
+      <div class="body"><p>Follow the QuickSight section of the explainer page (20–30 minutes). If you skip it, show the dashboard preview on the explainer page in step 9 instead.</p></div></li>
+    <li><input type="checkbox" id="prep-4"><label for="prep-4">Rehearse steps 4 to 7 once, on your own</label>
+      <div class="body"><p>It proves every service works today, and you see each screen before anyone is watching.</p></div></li>
+  </ul>
+
+  <h4>15 minutes before</h4>
+  <ul class="checklist">
+    <li><input type="checkbox" id="prep-5"><label for="prep-5">Sign in to the AWS console and pick N. Virginia (us-east-1)</label>
+      <div class="body"><p>Every console link below opens in that region.</p></div></li>
+    <li><input type="checkbox" id="prep-6"><label for="prep-6">Open three Git Bash windows and name them A, B and C</label>
+      <div class="body">
+        <p>A runs the batch pipeline, B sends live orders, C shows the live Lambda logs. Run this in each window:</p>
+        <div class="code"><div class="code-title"><span>Windows A, B and C</span><button class="copy" type="button">Copy</button></div><pre><code>cd "/e/#AWS_Data_Engg"
+export MSYS_NO_PATHCONV=1
+aws sts get-caller-identity --query Arn --output text</code></pre></div>
+        <p>The last line should end in <code>user/data-engg-admin</code>.</p>
+      </div></li>
+    <li><input type="checkbox" id="prep-7"><label for="prep-7">Start the live log view in window C</label>
+      <div class="body">
+        <div class="code"><div class="code-title"><span>Window C · leave it running</span><button class="copy" type="button">Copy</button></div><pre><code>aws logs tail /aws/lambda/orders-stream-processor --follow --format short --filter-pattern '?rejected ?ValidOrders'</code></pre></div>
+        <p>It shows the last 10 minutes, then waits. New lines appear when you start the producer in step 5.</p>
+      </div></li>
+    <li><input type="checkbox" id="prep-8"><label for="prep-8">Open the browser tabs in this order</label>
+      <div class="body">
+        <div class="tbl"><table>
+          <thead><tr><th>#</th><th>Tab</th><th>Used in</th></tr></thead>
+          <tbody>
+            <tr><td class="n">1</td><td><a href="https://claude.ai/artifact/CNgQpH7itZHaxovj4REQDM" target="_blank" rel="noopener">Explainer page</a></td><td>Steps 1, 2, 10, 11, 12</td></tr>
+            <tr><td class="n">2</td><td><a href="https://s3.console.aws.amazon.com/s3/buckets?region=us-east-1" target="_blank" rel="noopener">S3</a> <span class="where">→ bucket data-engg-demo-&lsaquo;account-id&rsaquo;</span></td><td>Step 2</td></tr>
+            <tr><td class="n">3</td><td><a href="https://us-east-1.console.aws.amazon.com/cloudformation/home?region=us-east-1#/stacks" target="_blank" rel="noopener">CloudFormation</a> <span class="where">→ data-engg-demo → Resources</span></td><td>Step 3</td></tr>
+            <tr><td class="n">4</td><td><a href="https://us-east-1.console.aws.amazon.com/states/home?region=us-east-1#/statemachines" target="_blank" rel="noopener">Step Functions</a> <span class="where">→ sales-data-pipeline</span></td><td>Steps 4, 6</td></tr>
+            <tr><td class="n">5</td><td><a href="https://us-east-1.console.aws.amazon.com/athena/home?region=us-east-1#/query-editor" target="_blank" rel="noopener">Athena query editor</a> <span class="where">→ workgroup data-engg-demo-wg</span></td><td>Step 7</td></tr>
+            <tr><td class="n">6</td><td><a href="https://us-east-1.console.aws.amazon.com/lambda/home?region=us-east-1#/functions/orders-stream-processor?tab=monitoring" target="_blank" rel="noopener">Lambda</a> <span class="where">→ orders-stream-processor → Monitor</span></td><td>Step 8</td></tr>
+            <tr><td class="n">7</td><td><a href="https://us-east-1.console.aws.amazon.com/cloudwatch/home?region=us-east-1#metricsV2" target="_blank" rel="noopener">CloudWatch metrics</a> <span class="where">→ DataEnggDemo/Orders</span></td><td>Step 8</td></tr>
+            <tr><td class="n">8</td><td><a href="https://us-east-1.quicksight.aws.amazon.com/sn/start/dashboards" target="_blank" rel="noopener">QuickSight dashboards</a></td><td>Step 9</td></tr>
+          </tbody>
+        </table></div>
+        <p>Keep your email inbox open in a separate window for the alerts.</p>
+      </div></li>
+    <li><input type="checkbox" id="prep-9"><label for="prep-9">Make it readable from the back of the room</label>
+      <div class="body"><p>Browser zoom 125%, terminal font 16 pt or larger, notifications off except email. Close tabs you don't need.</p></div></li>
+  </ul>
+</section>
+
+<section id="numbers" aria-labelledby="numbers-h">
+  <h2 id="numbers-h">Numbers to remember</h2>
+  <p class="sub">Measured in the test run on 14 Nov 2026. Batch numbers are the same every run because the sample data uses a fixed seed. Stream numbers change every run.</p>
+  <div class="nums">
+    <div class="num batch"><b>5,050 → 4,920</b><span>raw rows to clean rows; 130 rejected</span></div>
+    <div class="num batch"><b>$1,647,026.89</b><span>2025 revenue from 4,920 orders</span></div>
+    <div class="num batch"><b>4 min 3 s</b><span>one batch run, 13 states</span></div>
+    <div class="num batch"><b>≈ 2 min · $0.03</b><span>Glue job with 2 workers, per run</span></div>
+    <div class="num stream"><b>3.8 s</b><span>average time from order sent to processed</span></div>
+    <div class="num stream"><b>≈ 4%</b><span>of streamed events broken on purpose (16 of 455 in testing)</span></div>
+    <div class="num stream"><b>60 s</b><span>Firehose buffer before a file lands in S3</span></div>
+    <div class="num"><b>$0.36 / day</b><span>Kinesis shard while the stack exists</span></div>
+  </div>
+</section>
+
+<section id="show" aria-labelledby="show-h">
+  <h2 id="show-h">Run of show</h2>
+  <p class="sub">The batch run needs about 4 minutes of waiting. Start it first and fill the wait with the streaming demo, so the audience never watches a spinner. By the time you come back to it, it has finished.</p>
+
+  <div class="lanes" role="img" aria-label="Timeline from minute 6 to 18 of the 30-minute show. You start the batch at 6:00 and switch to streaming at 8:00. On AWS, the Glue job runs until about 8:30, the crawler until about 9:30 and the check and email until about 10:30. Live orders flow from 8:30 to 11:30 and Firehose writes a file every minute. You return to the finished batch run at 12:00 and query both in Athena at 15:00.">
+    <div class="lanes-inner">
+      <div class="lane-label">You, on screen</div>
+      <div class="track">
+        <div class="seg-bar" style="--s:0;--d:2"><b>4</b>Start batch</div>
+        <div class="seg-bar" style="--s:2;--d:4"><b>5</b>Live orders</div>
+        <div class="seg-bar" style="--s:6;--d:3"><b>6</b>Batch result</div>
+        <div class="seg-bar" style="--s:9;--d:3"><b>7</b>Athena</div>
+      </div>
+      <div class="lane-label">Batch on AWS</div>
+      <div class="track">
+        <div class="seg-bar batch" style="--s:0.5;--d:1.93">Glue ETL job</div>
+        <div class="seg-bar batch" style="--s:2.43;--d:1.02">Crawler</div>
+        <div class="seg-bar batch" style="--s:3.45;--d:1.08">Check</div>
+      </div>
+      <div class="lane-label">Stream on AWS</div>
+      <div class="track">
+        <div class="seg-bar stream" style="--s:2.5;--d:3">Orders → Kinesis → Lambda</div>
+      </div>
+      <div class="lane-label">Files in S3</div>
+      <div class="track">
+        <span class="mark" style="--s:3.5" title="Firehose writes a file"></span>
+        <span class="mark" style="--s:4.5" title="Firehose writes a file"></span>
+        <span class="mark" style="--s:5.5" title="Firehose writes a file"></span>
+        <span class="mark" style="--s:6.5" title="Firehose writes a file"></span>
+      </div>
+      <div></div>
+      <div class="axis"><span style="--s:0">6:00</span><span style="--s:2">8:00</span><span style="--s:4">10:00</span><span style="--s:6">12:00</span><span style="--s:8">14:00</span><span style="--s:10">16:00</span><span style="--s:12">18:00</span></div>
+      <p class="lane-note">Show-clock minutes for the 30-minute version, using the measured run: the Glue job finished 1 min 56 s after the start, the crawler about 1 minute later, and the check and email about 1 minute after that. Each diamond is a file Firehose writes to S3.</p>
+    </div>
+  </div>
+
+  <div class="steps" id="steps">
+
+    <article class="step" id="step-1" data-full="3" data-short="1.5">
+      <header class="step-head">
+        <div class="step-no">1</div>
+        <div class="step-meta"><span class="when">0:00–3:00</span><span class="dur">3 min</span><span class="chip now-chip">Now</span></div>
+        <h3>Start with the problem and the picture</h3>
+        <label class="done"><input type="checkbox" id="done-1"> Done</label>
+      </header>
+      <dl class="cues">
+        <dt>Show</dt><dd><p>Explainer page, top: the architecture diagram.</p></dd>
+        <dt>Do</dt><dd><p>Click <b>Batch path</b>, then <b>Streaming path</b> above the diagram, so each flow lights up as you talk about it.</p></dd>
+        <dt>Say</dt><dd><p class="say">A retail company needs two things from its sales data. Finance wants a clean daily report. Operations wants to see orders as they happen, and hear about big orders straight away. I built both on AWS, into one S3 data lake. The batch path cleans the daily sales file and loads it for reporting. The streaming path handles live orders within seconds. Both end up in Athena and a QuickSight dashboard.</p></dd>
+        <dt>Tip</dt><dd><p>Point at the diagram while you speak. Don't read the page out loud.</p></dd>
+      </dl>
+    </article>
+
+    <article class="step" id="step-2" data-full="2" data-short="0">
+      <header class="step-head">
+        <div class="step-no">2</div>
+        <div class="step-meta"><span class="when">3:00–5:00</span><span class="dur">2 min</span><span class="chip now-chip">Now</span></div>
+        <h3>Show the raw data</h3>
+        <label class="done"><input type="checkbox" id="done-2"> Done</label>
+      </header>
+      <dl class="cues">
+        <dt>Show</dt><dd><p>S3 tab, then the explainer page's Data section.</p></dd>
+        <dt>Do</dt><dd><p>Open the bucket and point at the four folders: <code>raw/</code>, <code>curated/</code>, <code>stream/</code> and <code>athena-results/</code>. Open <code>curated/sales/order_year=2025/</code> to show the month folders. Then switch to the explainer page and scroll to <b>What the Glue job does to real rows from the sample</b>.</p></dd>
+        <dt>Say</dt><dd><p class="say">Everything lands in one bucket, split into zones. Raw is the file exactly as the source system sent it. Curated is the cleaned copy that reports read. Stream is where live orders land. The sample is messy on purpose, like real exports: blank regions, negative quantities, missing dates and 50 duplicate orders.</p></dd>
+        <dt>Expect</dt><dd><p><code>raw/sales/sales.csv</code> (about 340 KB, 5,050 rows) and twelve <code>order_month=</code> folders under curated.</p></dd>
+      </dl>
+    </article>
+
+    <article class="step" id="step-3" data-full="1" data-short="0">
+      <header class="step-head">
+        <div class="step-no">3</div>
+        <div class="step-meta"><span class="when">5:00–6:00</span><span class="dur">1 min</span><span class="chip now-chip">Now</span></div>
+        <h3>Show that it's all code</h3>
+        <label class="done"><input type="checkbox" id="done-3"> Done</label>
+      </header>
+      <dl class="cues">
+        <dt>Show</dt><dd><p>CloudFormation tab → <b>data-engg-demo</b> → <b>Resources</b>. Optionally <code>infra/template.yaml</code> in your editor.</p></dd>
+        <dt>Say</dt><dd><p class="say">None of this was clicked together by hand. One CloudFormation template creates all 19 resources: the bucket, the Glue job, the state machine, the stream, the Lambda, and an IAM role for each service with only the permissions it needs. One script deploys it, and one script deletes it.</p></dd>
+        <dt>Expect</dt><dd><p>19 resources, every one in a <code>_COMPLETE</code> status.</p></dd>
+      </dl>
+    </article>
+
+    <article class="step" id="step-4" data-full="2" data-short="1">
+      <header class="step-head">
+        <div class="step-no">4</div>
+        <div class="step-meta"><span class="when">6:00–8:00</span><span class="dur">2 min</span><span class="chip batch">Batch</span><span class="chip now-chip">Now</span></div>
+        <h3>Start the batch pipeline</h3>
+        <label class="done"><input type="checkbox" id="done-4"> Done</label>
+      </header>
+      <dl class="cues">
+        <dt>Show</dt><dd><p>Window A, then the Step Functions tab.</p></dd>
+        <dt>Do</dt><dd>
+          <div class="code"><div class="code-title"><span>Window A</span><button class="copy" type="button">Copy</button></div><pre><code>bash scripts/run_pipeline.sh</code></pre></div>
+          <p>Ctrl+click the <b>Watch it live</b> link it prints and open <b>Graph view</b>.</p>
+          <p class="note warn"><strong>Start it only once.</strong> Glue runs one copy of this job at a time. A second start fails, retries after 30 seconds, then sends a failure email.</p>
+        </dd>
+        <dt>Say</dt><dd><p class="say">Step Functions is the conductor. It runs the Glue Spark job and waits for it. Then it starts a crawler to update the table definition, and checks every 30 seconds until the crawler is done. Then it runs an Athena query as a quality gate: if the table is empty, the run fails. At the end it sends an email either way. The Glue job takes about two minutes, so while it runs, let me show you the live side.</p></dd>
+        <dt>Expect</dt><dd><p><b>Run Glue ETL Job</b> turns blue (in progress). Window A prints <code>...still running</code> every 20 seconds. Leave it alone.</p></dd>
+      </dl>
+    </article>
+
+    <article class="step" id="step-5" data-full="4" data-short="2">
+      <header class="step-head">
+        <div class="step-no">5</div>
+        <div class="step-meta"><span class="when">8:00–12:00</span><span class="dur">4 min</span><span class="chip stream">Stream</span><span class="chip now-chip">Now</span></div>
+        <h3>Send live orders through the stream</h3>
+        <label class="done"><input type="checkbox" id="done-5"> Done</label>
+      </header>
+      <dl class="cues">
+        <dt>Show</dt><dd><p>Windows B and C side by side. Your inbox when an alert arrives.</p></dd>
+        <dt>Do</dt><dd>
+          <div class="code"><div class="code-title"><span>Window B · runs for 3 minutes</span><button class="copy" type="button">Copy</button></div><pre><code>python streaming/producer.py --rate 5 --duration 180</code></pre></div>
+          <p>Point at window C as lines appear.</p>
+        </dd>
+        <dt>Say</dt><dd>
+          <p class="say">This script plays the website and the store tills: five orders a second into Kinesis. A Lambda function reads them in small batches. It checks every order, rejects broken ones with a reason, works out the order total, and flags anything over 2,500 dollars. Good orders go to Firehose, which writes them to S3 once a minute. In this log you can see each batch, and every rejected event with its reason.</p>
+          <p class="say">That email is a high-value order. It arrived a few seconds after the order was sent.</p>
+        </dd>
+        <dt>Expect</dt><dd>
+          <p>Window B prints <code>sent 5 | last: WEB-… Laptop x2 @ …</code> every second. Window C shows a summary line about every 5 seconds with <code>ValidOrders</code> and <code>Revenue</code>, plus a few <code>rejected</code> lines such as <code>missing fields: region</code>, about 1 in 25 events.</p>
+          <p class="note">High-value orders are rare (3 in 455 in testing), so don't wait for one. Mention it when it lands. If none arrives, click <b>Send a 2-laptop order</b> in the explainer's Streaming section to show what an alert does.</p>
+        </dd>
+      </dl>
+    </article>
+
+    <article class="step" id="step-6" data-full="3" data-short="1.5">
+      <header class="step-head">
+        <div class="step-no">6</div>
+        <div class="step-meta"><span class="when">12:00–15:00</span><span class="dur">3 min</span><span class="chip batch">Batch</span><span class="chip now-chip">Now</span></div>
+        <h3>Come back to the batch run</h3>
+        <label class="done"><input type="checkbox" id="done-6"> Done</label>
+      </header>
+      <dl class="cues">
+        <dt>Show</dt><dd><p>Step Functions tab, then window A, then your inbox.</p></dd>
+        <dt>Do</dt><dd>
+          <ol>
+            <li>Click each green state to show its input and output: the Glue job, the crawler loop (<b>Wait For Crawler → Get Crawler Status → Crawler Finished?</b>), the Athena check, and <b>Notify Success</b>.</li>
+            <li>In window A, show the row counts the Glue job logged:</li>
+          </ol>
+          <div class="code"><div class="code-title"><span>Window A · one line per run so far, newest last</span><button class="copy" type="button">Copy</button></div><pre><code>aws logs filter-log-events --log-group-name /aws-glue/jobs/output --filter-pattern '"Clean rows"' --query "events[].message" --output text</code></pre></div>
+          <p class="note">In the 10-minute version the run is usually still going when you get here. You'll catch the crawler loop live, so talk through it while it finishes.</p>
+        </dd>
+        <dt>Say</dt><dd><p class="say">The run took about four minutes. The Glue job read 5,050 rows and kept 4,920. It dropped 130: blank regions, bad quantities, missing dates and duplicates. It wrote the clean rows as Parquet, in a folder per year and month. The crawler looped twice before it was ready. The Athena check found 4,920 rows, so the run passed and sent the success email.</p></dd>
+        <dt>Expect</dt><dd><p>Status <b>Succeeded</b> in about 4 minutes. The log line <code>Raw rows: 5050 | Clean rows: 4920 | Rejected: 130</code>. An email: <code>Sales pipeline succeeded. Rows loaded: 4920. Total revenue: 1647026.89.</code></p></dd>
+      </dl>
+    </article>
+
+    <article class="step" id="step-7" data-full="3" data-short="1.5">
+      <header class="step-head">
+        <div class="step-no">7</div>
+        <div class="step-meta"><span class="when">15:00–18:00</span><span class="dur">3 min</span><span class="chip both">Both paths</span><span class="chip now-chip">Now</span></div>
+        <h3>Query both paths with SQL</h3>
+        <label class="done"><input type="checkbox" id="done-7"> Done</label>
+      </header>
+      <dl class="cues">
+        <dt>Show</dt><dd><p>Athena tab, workgroup <b>data-engg-demo-wg</b> selected at the top right.</p></dd>
+        <dt>Do</dt><dd>
+          <div class="code"><div class="code-title"><span>Query 1 · batch, reads only Nov and Dec</span><button class="copy" type="button">Copy</button></div><pre><code>SELECT region,
+       COUNT(*)                    AS orders,
+       ROUND(SUM(total_amount), 2) AS revenue
+FROM   sales_db.sales
+WHERE  CAST(order_month AS integer) IN (11, 12)
+GROUP  BY region
+ORDER  BY revenue DESC;</code></pre></div>
+          <p><b>Expect:</b> South first with 404 orders and 133,767.74, Central last with 136 and 38,446.79. <b>Data scanned</b> is about 6.6 KB; the whole table is 25.5 KB.</p>
+          <p class="say">Athena runs SQL straight on the files in S3, with no database server to manage. Because I filtered on month, it read only the November and December folders: about 7 kilobytes out of 25. Athena charges by data read, so at terabyte scale that is a big saving.</p>
+          <div class="code"><div class="code-title"><span>Query 2 · live orders, per minute</span><button class="copy" type="button">Copy</button></div><pre><code>SELECT date_trunc('minute', event_ts) AS minute,
+       COUNT(*)                         AS orders,
+       ROUND(SUM(total_amount), 2)      AS revenue
+FROM   sales_db.orders_stream
+WHERE  dt = CAST(current_date AS varchar)
+GROUP  BY 1
+ORDER  BY 1 DESC;</code></pre></div>
+          <p><b>Expect:</b> about 280–290 orders for each full minute the producer ran, newest minute first. The newest minute may be partial. Minutes from earlier runs today show up too.</p>
+          <p class="say">Same SQL, live data. These orders were sent a few minutes ago. They reached S3 within a minute or two, and Athena can query them straight away.</p>
+          <div class="code"><div class="code-title"><span>Query 3 · the orders that sent alerts (30-min version)</span><button class="copy" type="button">Copy</button></div><pre><code>SELECT order_id, product, quantity, total_amount, latency_ms
+FROM   sales_db.orders_stream
+WHERE  dt = CAST(current_date AS varchar) AND is_high_value
+ORDER  BY event_ts DESC
+LIMIT  5;</code></pre></div>
+          <p><b>Expect:</b> orders of 2,500 or more, matching the alert emails, each with its processing delay in milliseconds.</p>
+        </dd>
+      </dl>
+    </article>
+
+    <article class="step" id="step-8" data-full="2" data-short="0">
+      <header class="step-head">
+        <div class="step-no">8</div>
+        <div class="step-meta"><span class="when">18:00–20:00</span><span class="dur">2 min</span><span class="chip stream">Stream</span><span class="chip now-chip">Now</span></div>
+        <h3>Show it's monitored</h3>
+        <label class="done"><input type="checkbox" id="done-8"> Done</label>
+      </header>
+      <dl class="cues">
+        <dt>Show</dt><dd><p>Lambda tab (Monitor), then the CloudWatch metrics tab.</p></dd>
+        <dt>Do</dt><dd><ol>
+          <li>On the Lambda <b>Monitor</b> tab, point at <b>Invocations</b>, <b>Error count</b> and <b>IteratorAge</b>.</li>
+          <li>In CloudWatch, open <b>All metrics → DataEnggDemo/Orders → Pipeline</b>. Tick <b>ValidOrders</b> and <b>RejectedOrders</b>, then on <b>Graphed metrics</b> set the statistic to <b>Sum</b> and the period to <b>1 minute</b>.</li>
+        </ol></dd>
+        <dt>Say</dt><dd><p class="say">Operations need to know it's healthy without reading logs. Iterator age shows how far the Lambda is behind the stream; near zero means real time. The function also publishes business metrics: valid orders, rejected orders and revenue per minute. In production, these get alarms that page the on-call engineer.</p></dd>
+        <dt>Expect</dt><dd><p>Error count 0. IteratorAge of a few seconds at most. ValidOrders around 280–290 per minute while the producer ran.</p></dd>
+      </dl>
+    </article>
+
+    <article class="step" id="step-9" data-full="3" data-short="1">
+      <header class="step-head">
+        <div class="step-no">9</div>
+        <div class="step-meta"><span class="when">20:00–23:00</span><span class="dur">3 min</span><span class="chip both">Both paths</span><span class="chip now-chip">Now</span></div>
+        <h3>Open the dashboard</h3>
+        <label class="done"><input type="checkbox" id="done-9"> Done</label>
+      </header>
+      <dl class="cues">
+        <dt>Show</dt><dd><p>QuickSight tab → your dashboard. No dashboard yet? Use the explainer's QuickSight section, which previews the same charts from the real data.</p></dd>
+        <dt>Do</dt><dd><p>Point at total revenue and orders, then revenue by month and by region. If you built the live <code>orders_stream</code> visual, refresh it to show the minutes you just streamed.</p></dd>
+        <dt>Say</dt><dd><p class="say">This is what the business actually uses. The daily data is imported into SPICE, QuickSight's in-memory engine, so the dashboard is fast and doesn't run an Athena query for every viewer. The live view uses Direct Query, so it always shows the latest orders. The total matches the pipeline's own check: 1,647,026.89 dollars from 4,920 orders.</p></dd>
+        <dt>Expect</dt><dd><p>$1,647,026.89 and 4,920 orders.</p></dd>
+      </dl>
+    </article>
+
+    <article class="step" id="step-10" data-full="2" data-short="0">
+      <header class="step-head">
+        <div class="step-no">10</div>
+        <div class="step-meta"><span class="when">23:00–25:00</span><span class="dur">2 min</span><span class="chip now-chip">Now</span></div>
+        <h3>Show what happens when it breaks</h3>
+        <label class="done"><input type="checkbox" id="done-10"> Done</label>
+      </header>
+      <dl class="cues">
+        <dt>Show</dt><dd><p>Explainer page, Batch section, then the Streaming section.</p></dd>
+        <dt>Do</dt><dd><p>Click <b>Simulate a Glue failure</b> and let it play. Then click <b>Send a broken event</b> in the Streaming section.</p></dd>
+        <dt>Say</dt><dd><p class="say">Failures are designed in. If the Glue job fails, Step Functions retries it once after 30 seconds. If it fails again, it catches the error, emails the team with the cause, and marks the run as failed, with the full history kept. On the stream side, Lambda retries a failed batch up to three times and splits it in half to find the bad record. Kinesis keeps every event for 24 hours, so nothing is lost while we fix it.</p></dd>
+        <dt>Expect</dt><dd><p>The replay goes red at the Glue state, retries, goes red again, then runs <b>Notify Failure</b> and ends at <b>Pipeline Failed</b>.</p></dd>
+      </dl>
+    </article>
+
+    <article class="step" id="step-11" data-full="2" data-short="0">
+      <header class="step-head">
+        <div class="step-no">11</div>
+        <div class="step-meta"><span class="when">25:00–27:00</span><span class="dur">2 min</span><span class="chip now-chip">Now</span></div>
+        <h3>Production readiness and cost</h3>
+        <label class="done"><input type="checkbox" id="done-11"> Done</label>
+      </header>
+      <dl class="cues">
+        <dt>Show</dt><dd><p>Explainer page, Production section, then Cost.</p></dd>
+        <dt>Say</dt><dd><p class="say">This uses the same patterns a production platform needs. To go live, I'd add our own KMS encryption keys, Lake Formation permissions, alarms that page on-call, CI/CD with separate dev, test and prod accounts, and Iceberg tables for updates. On cost, almost everything is pay per use. A Glue run costs about 3 cents. The only hourly charge is the Kinesis shard, about 36 cents a day, and one cleanup script removes everything.</p></dd>
+      </dl>
+    </article>
+
+    <article class="step" id="step-12" data-full="3" data-short="1.5">
+      <header class="step-head">
+        <div class="step-no">12</div>
+        <div class="step-meta"><span class="when">27:00–30:00</span><span class="dur">3 min</span><span class="chip now-chip">Now</span></div>
+        <h3>Questions</h3>
+        <label class="done"><input type="checkbox" id="done-12"> Done</label>
+      </header>
+      <dl class="cues">
+        <dt>Show</dt><dd><p>Explainer page, <b>Explain it</b> section. It has full answers to eight common questions.</p></dd>
+        <dt>Answers</dt><dd>
+          <div class="tbl"><table>
+            <thead><tr><th>If they ask</th><th>Say</th></tr></thead>
+            <tbody>
+              <tr><td>Why Step Functions, not Airflow?</td><td>It's serverless, so nothing runs or costs money while idle. It calls Glue, Athena and SNS directly and has retries and a visual history built in.</td></tr>
+              <tr><td>Why Kinesis, not SQS?</td><td>Kinesis keeps each customer's orders in sequence, lets several consumers read the same events, and can replay them. SQS deletes a message once it's handled.</td></tr>
+              <tr><td>Why Firehose between Lambda and S3?</td><td>It batches events into fewer, bigger files. Thousands of tiny files make Athena slow.</td></tr>
+              <tr><td>Can the stream create duplicates?</td><td>Yes, delivery is at least once. order_id is unique, so reports remove duplicates on it.</td></tr>
+              <tr><td>What about 100 times the volume?</td><td>Add Kinesis shards or use on-demand mode, and add Glue workers. Parquet and partitions keep queries small.</td></tr>
+            </tbody>
+          </table></div>
+        </dd>
+      </dl>
+    </article>
+  </div>
+</section>
+
+<section id="trouble" aria-labelledby="trouble-h">
+  <h2 id="trouble-h">If something goes wrong</h2>
+  <p class="sub">Stay calm and say what you're checking. A visible fix often impresses more than a smooth run.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>What you see</th><th>What to do</th></tr></thead>
+    <tbody>
+      <tr><td><code>InvalidClientTokenId</code> or <code>Unable to locate credentials</code></td><td>The CLI key is missing or wrong. Run <code>aws configure</code> with the data-engg-admin access key, then <code>aws sts get-caller-identity</code>.</td></tr>
+      <tr><td>A path like <code>C:/Program Files/Git/aws/lambda/…</code> in an error</td><td>Git Bash rewrote a path that starts with <code>/</code>. Run <code>export MSYS_NO_PATHCONV=1</code> and try again.</td></tr>
+      <tr><td>The Step Functions run is red (Failed)</td><td>Click the red state and read <b>Error</b> and <b>Cause</b>. The usual cause is two runs at once. Wait for the first to finish, then run <code>run_pipeline.sh</code> again. Meanwhile, show <b>Replay a successful run</b> on the explainer page.</td></tr>
+      <tr><td>Window C stays empty</td><td>Check that window B prints <code>sent …</code>. Then check the trigger is on: <code>aws lambda list-event-source-mappings --function-name orders-stream-processor --query "EventSourceMappings[0].State" --output text</code> should print <code>Enabled</code>.</td></tr>
+      <tr><td>Query 2 or 3 returns no rows</td><td>Firehose writes once a minute. Wait 60–90 seconds after the first orders and run it again.</td></tr>
+      <tr><td>Athena says there is no output location</td><td>Select the workgroup <b>data-engg-demo-wg</b> at the top right of the query editor.</td></tr>
+      <tr><td>QuickSight shows a permission error</td><td>Manage QuickSight → <b>Security &amp; permissions</b> → allow Athena and the <code>data-engg-demo-…</code> bucket.</td></tr>
+      <tr><td>No email arrives</td><td>Check spam. Then run <code>aws sns list-subscriptions --query "Subscriptions[].SubscriptionArn" --output text</code>. <code>PendingConfirmation</code> means you still need to click the link in the AWS email.</td></tr>
+      <tr><td>No internet, or AWS is down</td><td>Present from the explainer page alone. <b>Replay a successful run</b> plays the real run with its real timings, and <b>Test run results</b> has every measured number.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="after" aria-labelledby="after-h">
+  <h2 id="after-h">After the demo</h2>
+  <ul class="checklist">
+    <li><input type="checkbox" id="after-1"><label for="after-1">Delete the stack to stop the charges</label>
+      <div class="body">
+        <div class="code"><div class="code-title"><span>Git Bash · about 5 minutes</span><button class="copy" type="button">Copy</button></div><pre><code>bash scripts/cleanup.sh</code></pre></div>
+        <p>It empties both buckets, deletes all 19 resources and removes the artifact bucket. The Kinesis shard stops costing $0.36 a day.</p>
+      </div></li>
+    <li><input type="checkbox" id="after-2"><label for="after-2">Delete the QuickSight dashboard, analysis and datasets</label>
+      <div class="body"><p>The script doesn't touch QuickSight. Cancel the QuickSight subscription too if you no longer need it.</p></div></li>
+    <li><input type="checkbox" id="after-3"><label for="after-3">To present again later, redeploy</label>
+      <div class="body"><p>Run <code>bash scripts/deploy.sh</code> (about 4 minutes), then redo the day-before list. The alerts topic is new after a redeploy, so subscribe your email again.</p></div></li>
+  </ul>
+</section>
+
+</main>
+
+<footer class="wrap">Companion to the Retail Sales Data Platform explainer. Expected results come from the test run on 14 Nov 2026 in us-east-1. Shortcut: press N to mark the current step done.</footer>
+
+<script>
+(() => {
+  const KEY = 'rsdemo-v1';
+  const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } };
+  const state = Object.assign({ mode: 'full', done: {}, checks: {}, clock: { running: false, startedAt: 0, acc: 0 } }, load());
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} };
+
+  const $ = (s, el = document) => el.querySelector(s);
+  const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+  const steps = $$('.step');
+  const fmt = (sec) => { const s = Math.max(0, Math.round(sec)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+  const title = (el) => $('h3', el).textContent;
+  const minLabel = (m) => (Number.isInteger(m) ? m : m.toFixed(1)) + ' min';
+  let total = 0;
+
+  function plan() {
+    let t = 0, n = 0;
+    steps.forEach((el) => {
+      const d = parseFloat(el.dataset[state.mode]);
+      const li = $(`#agenda li[data-step="${el.id.slice(5)}"]`);
+      el.hidden = d === 0;
+      if (li) li.hidden = d === 0;
+      if (d === 0) return;
+      n++;
+      el._start = t; el._end = t + d * 60; t = el._end;
+      $('.when', el).textContent = fmt(el._start) + '–' + fmt(el._end);
+      $('.dur', el).textContent = minLabel(d);
+      if (li) $('.t-time', li).textContent = fmt(el._start);
+    });
+    total = t;
+    $('#clock-of').textContent = '/ ' + fmt(total);
+    $('#f-len').textContent = Math.round(total / 60) + ' min';
+    $('#f-steps').textContent = n;
+    $('#mode-full').setAttribute('aria-pressed', state.mode === 'full');
+    $('#mode-short').setAttribute('aria-pressed', state.mode === 'short');
+  }
+
+  const visible = () => steps.filter((el) => !el.hidden);
+  const current = () => visible().find((el) => !state.done[el.id]);
+  const elapsed = () => (state.clock.acc + (state.clock.running ? Date.now() - state.clock.startedAt : 0)) / 1000;
+
+  function paint() {
+    steps.forEach((el) => {
+      const done = !!state.done[el.id];
+      el.classList.toggle('is-done', done);
+      $('input[type=checkbox]', el).checked = done;
+      const li = $(`#agenda li[data-step="${el.id.slice(5)}"]`);
+      if (li) li.classList.toggle('is-done', done);
+    });
+    const cur = current();
+    steps.forEach((el) => el.classList.toggle('is-now', el === cur));
+    tick();
+  }
+
+  function tick() {
+    const e = elapsed();
+    $('#clock').textContent = fmt(e);
+    const cur = current();
+    const pace = $('#pace');
+    const vis = visible();
+    if (!cur) {
+      $('#st-now').textContent = 'All steps done';
+      $('#st-next').textContent = 'Finished at ' + fmt(e) + '. Clean up when you are ready.';
+      pace.className = 'pace ok'; pace.textContent = 'Done';
+      return;
+    }
+    const i = vis.indexOf(cur);
+    const nxt = vis.slice(i + 1).find((el) => !state.done[el.id]);
+    $('#st-now').textContent = `Now: ${cur.id.slice(5)} · ${title(cur)}`;
+    $('#st-next').textContent = nxt ? `Next: ${nxt.id.slice(5)} · ${title(nxt)} at ${fmt(nxt._start)}` : `Last step, ends at ${fmt(cur._end)}`;
+    if (!state.clock.running && e === 0) { pace.className = 'pace'; pace.textContent = 'Not started'; }
+    else if (e > cur._end + 15) { pace.className = 'pace bad'; pace.textContent = fmt(e - cur._end) + ' behind'; }
+    else if (e < cur._start - 60) { pace.className = 'pace ok'; pace.textContent = fmt(cur._start - e) + ' ahead'; }
+    else { pace.className = 'pace ok'; pace.textContent = state.clock.running ? 'On time' : 'Paused'; }
+  }
+
+  let wake = null;
+  const holdScreen = async () => { try { wake = await navigator.wakeLock?.request('screen'); } catch (e) { wake = null; } };
+  const releaseScreen = () => { try { wake?.release(); } catch (e) {} wake = null; };
+
+  function setRunning(run) {
+    const c = state.clock;
+    if (run && !c.running) { c.running = true; c.startedAt = Date.now(); holdScreen(); }
+    if (!run && c.running) { c.acc += Date.now() - c.startedAt; c.running = false; releaseScreen(); }
+    $('#btn-start').textContent = c.running ? 'Pause' : (c.acc ? 'Resume' : 'Start');
+    save(); tick();
+  }
+
+  function stepDone() {
+    const cur = current();
+    if (!cur) return;
+    state.done[cur.id] = true;
+    if (!state.clock.running && elapsed() === 0) setRunning(true);
+    save(); paint();
+    const nxt = current();
+    if (nxt) nxt.scrollIntoView({ block: 'start' });
+  }
+
+  let resetArmed = null;
+  $('#btn-reset').addEventListener('click', (ev) => {
+    const b = ev.currentTarget;
+    if (!resetArmed) {
+      b.textContent = 'Click again to reset'; b.classList.add('warn');
+      resetArmed = setTimeout(() => { resetArmed = null; b.textContent = 'Reset'; b.classList.remove('warn'); }, 3000);
+      return;
+    }
+    clearTimeout(resetArmed); resetArmed = null; b.textContent = 'Reset'; b.classList.remove('warn');
+    releaseScreen();
+    state.clock = { running: false, startedAt: 0, acc: 0 };
+    state.done = {};
+    $('#btn-start').textContent = 'Start';
+    save(); paint();
+  });
+
+  $('#btn-start').addEventListener('click', () => setRunning(!state.clock.running));
+  $('#btn-next').addEventListener('click', stepDone);
+  $('#mode-full').addEventListener('click', () => { state.mode = 'full'; save(); plan(); paint(); });
+  $('#mode-short').addEventListener('click', () => { state.mode = 'short'; save(); plan(); paint(); });
+
+  steps.forEach((el) => {
+    $('input[type=checkbox]', el).addEventListener('change', (ev) => {
+      if (ev.target.checked) state.done[el.id] = true; else delete state.done[el.id];
+      save(); paint();
+    });
+  });
+
+  $$('.checklist > li').forEach((li) => {
+    const box = $('input[type=checkbox]', li);
+    box.checked = !!state.checks[box.id];
+    li.classList.toggle('checked', box.checked);
+    box.addEventListener('change', () => {
+      if (box.checked) state.checks[box.id] = true; else delete state.checks[box.id];
+      li.classList.toggle('checked', box.checked);
+      save();
+    });
+  });
+
+  $$('.code').forEach((block) => {
+    const btn = $('.copy', block);
+    const code = $('code', block);
+    const done = (msg) => { btn.textContent = msg; setTimeout(() => { btn.textContent = 'Copy'; }, 1600); };
+    btn.addEventListener('click', () => {
+      const fallback = () => { const r = document.createRange(); r.selectNodeContents(code); const s = getSelection(); s.removeAllRanges(); s.addRange(r); done('Press Ctrl+C'); };
+      try { navigator.clipboard.writeText(code.textContent).then(() => done('Copied'), fallback); } catch (e) { fallback(); }
+    });
+  });
+
+  document.addEventListener('keydown', (ev) => {
+    if (ev.key !== 'n' && ev.key !== 'N') return;
+    if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) return;
+    stepDone();
+  });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && state.clock.running) holdScreen(); });
+
+  $('#btn-start').textContent = state.clock.running ? 'Pause' : (state.clock.acc ? 'Resume' : 'Start');
+  plan(); paint();
+  setInterval(tick, 250);
+})();
+</script>

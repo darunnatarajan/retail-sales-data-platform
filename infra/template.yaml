@@ -1,0 +1,375 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  Retail sales data platform (demo).
+  Batch: S3 raw CSV -> Glue ETL -> Parquet -> Glue Crawler -> Athena, orchestrated by Step Functions.
+  Streaming: Kinesis Data Streams -> Lambda -> Firehose -> S3.
+  Both are queried with Athena and visualised in QuickSight.
+  Deploy with scripts/deploy.sh (it runs `aws cloudformation package` for the local code paths below).
+
+Parameters:
+  ProjectName:
+    Type: String
+    Default: data-engg-demo
+  ArtifactBucket:
+    Type: String
+    Description: Bucket holding deployment artifacts (Glue script, Lambda zip, state machine definition)
+  HighValueThreshold:
+    Type: Number
+    Default: 2500
+    Description: Streaming orders with a total at or above this value trigger an SNS alert
+
+Resources:
+  # ===================== Data lake, catalog, query, alerts =====================
+  DataBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub ${ProjectName}-${AWS::AccountId}
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+
+  SalesDatabase:
+    Type: AWS::Glue::Database
+    Properties:
+      CatalogId: !Ref AWS::AccountId
+      DatabaseInput:
+        Name: sales_db
+        Description: Curated batch sales (table sales) and live streaming orders (table orders_stream)
+
+  OrdersStreamTable:
+    Type: AWS::Glue::Table
+    Properties:
+      CatalogId: !Ref AWS::AccountId
+      DatabaseName: !Ref SalesDatabase
+      TableInput:
+        Name: orders_stream
+        Description: Live orders written by Firehose. Partition projection finds new dt= folders, so no crawler is needed.
+        TableType: EXTERNAL_TABLE
+        Parameters:
+          classification: json
+          compressionType: gzip
+          projection.enabled: "true"
+          projection.dt.type: date
+          projection.dt.format: "yyyy-MM-dd"
+          projection.dt.range: "2025-01-01,NOW"
+          projection.dt.interval: "1"
+          projection.dt.interval.unit: DAYS
+          storage.location.template: !Sub s3://${DataBucket}/stream/orders/dt=${!dt}/
+        PartitionKeys:
+          - { Name: dt, Type: string }
+        StorageDescriptor:
+          Location: !Sub s3://${DataBucket}/stream/orders/
+          InputFormat: org.apache.hadoop.mapred.TextInputFormat
+          OutputFormat: org.apache.hadoop.hive.ql.io.HiveIgnoreKeyTextOutputFormat
+          SerdeInfo:
+            SerializationLibrary: org.openx.data.jsonserde.JsonSerDe
+          Columns:
+            - { Name: order_id, Type: string }
+            - { Name: event_ts, Type: timestamp }
+            - { Name: customer_id, Type: string }
+            - { Name: region, Type: string }
+            - { Name: channel, Type: string }
+            - { Name: category, Type: string }
+            - { Name: product, Type: string }
+            - { Name: quantity, Type: int }
+            - { Name: unit_price, Type: double }
+            - { Name: total_amount, Type: double }
+            - { Name: is_high_value, Type: boolean }
+            - { Name: latency_ms, Type: bigint }
+
+  AthenaWorkGroup:
+    Type: AWS::Athena::WorkGroup
+    Properties:
+      Name: !Sub ${ProjectName}-wg
+      RecursiveDeleteOption: true
+      WorkGroupConfiguration:
+        EnforceWorkGroupConfiguration: true
+        PublishCloudWatchMetricsEnabled: false
+        ResultConfiguration:
+          OutputLocation: !Sub s3://${DataBucket}/athena-results/
+
+  AlertsTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: !Sub ${ProjectName}-pipeline-alerts
+
+  # ===================== Batch: Glue ETL job + crawler =====================
+  GlueRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub ${ProjectName}-glue-role
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: glue.amazonaws.com }
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSGlueServiceRole
+      Policies:
+        - PolicyName: data-bucket-access
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: [s3:ListBucket, s3:GetBucketLocation]
+                Resource: !GetAtt DataBucket.Arn
+              - Effect: Allow
+                Action: [s3:GetObject, s3:PutObject, s3:DeleteObject]
+                Resource: !Sub ${DataBucket.Arn}/*
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource: !Sub arn:aws:s3:::${ArtifactBucket}/glue/*
+
+  SalesEtlJob:
+    Type: AWS::Glue::Job
+    Properties:
+      Name: sales-etl-job
+      Role: !GetAtt GlueRole.Arn
+      GlueVersion: "5.0"
+      WorkerType: G.1X
+      NumberOfWorkers: 2
+      Timeout: 15
+      MaxRetries: 0
+      Command:
+        Name: glueetl
+        PythonVersion: "3"
+        ScriptLocation: !Sub s3://${ArtifactBucket}/glue/sales_etl.py
+      DefaultArguments:
+        "--job-language": python
+        "--RAW_PATH": !Sub s3://${DataBucket}/raw/sales/
+        "--CURATED_PATH": !Sub s3://${DataBucket}/curated/sales/
+        "--TempDir": !Sub s3://${DataBucket}/glue-temp/
+        "--enable-metrics": "true"
+
+  SalesCrawler:
+    Type: AWS::Glue::Crawler
+    Properties:
+      Name: sales-curated-crawler
+      Role: !GetAtt GlueRole.Arn
+      DatabaseName: !Ref SalesDatabase
+      Targets:
+        S3Targets:
+          - Path: !Sub s3://${DataBucket}/curated/sales/
+      SchemaChangePolicy:
+        UpdateBehavior: UPDATE_IN_DATABASE
+        DeleteBehavior: LOG
+      Configuration: '{"Version":1.0,"Grouping":{"TableGroupingPolicy":"CombineCompatibleSchemas"},"CrawlerOutput":{"Partitions":{"AddOrUpdateBehavior":"InheritFromTable"}}}'
+
+  # ===================== Batch: Step Functions orchestration + daily schedule =====================
+  StepFunctionsRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub ${ProjectName}-sfn-role
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: states.amazonaws.com }
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: pipeline-access
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: RunGlueJob
+                Effect: Allow
+                Action: [glue:StartJobRun, glue:GetJobRun, glue:GetJobRuns, glue:BatchStopJobRun]
+                Resource: !Sub arn:aws:glue:${AWS::Region}:${AWS::AccountId}:job/${SalesEtlJob}
+              - Sid: RunCrawler
+                Effect: Allow
+                Action: [glue:StartCrawler, glue:GetCrawler]
+                Resource: !Sub arn:aws:glue:${AWS::Region}:${AWS::AccountId}:crawler/${SalesCrawler}
+              - Sid: QueryAthena
+                Effect: Allow
+                Action: [athena:StartQueryExecution, athena:GetQueryExecution, athena:GetQueryResults, athena:StopQueryExecution, athena:GetWorkGroup]
+                Resource: !Sub arn:aws:athena:${AWS::Region}:${AWS::AccountId}:workgroup/${AthenaWorkGroup}
+              - Sid: ReadCatalogForAthena
+                Effect: Allow
+                Action: [glue:GetDatabase, glue:GetTable, glue:GetPartition, glue:GetPartitions, glue:BatchGetPartition]
+                Resource:
+                  - !Sub arn:aws:glue:${AWS::Region}:${AWS::AccountId}:catalog
+                  - !Sub arn:aws:glue:${AWS::Region}:${AWS::AccountId}:database/${SalesDatabase}
+                  - !Sub arn:aws:glue:${AWS::Region}:${AWS::AccountId}:table/${SalesDatabase}/*
+              - Sid: AthenaBucket
+                Effect: Allow
+                Action: [s3:GetBucketLocation, s3:ListBucket]
+                Resource: !GetAtt DataBucket.Arn
+              - Sid: AthenaObjects
+                Effect: Allow
+                Action: [s3:GetObject, s3:PutObject, s3:AbortMultipartUpload, s3:ListMultipartUploadParts]
+                Resource: !Sub ${DataBucket.Arn}/*
+              - Sid: Notify
+                Effect: Allow
+                Action: sns:Publish
+                Resource: !Ref AlertsTopic
+
+  PipelineStateMachine:
+    Type: AWS::StepFunctions::StateMachine
+    Properties:
+      StateMachineName: sales-data-pipeline
+      StateMachineType: STANDARD
+      RoleArn: !GetAtt StepFunctionsRole.Arn
+      DefinitionS3Location: ../stepfunctions/sales_pipeline.asl.json
+      DefinitionSubstitutions:
+        GlueJobName: !Ref SalesEtlJob
+        CrawlerName: !Ref SalesCrawler
+        DatabaseName: !Ref SalesDatabase
+        WorkGroup: !Ref AthenaWorkGroup
+        AlertsTopicArn: !Ref AlertsTopic
+
+  SchedulerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub ${ProjectName}-scheduler-role
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: scheduler.amazonaws.com }
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: start-pipeline
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: states:StartExecution
+                Resource: !Ref PipelineStateMachine
+
+  DailyPipelineSchedule:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Name: !Sub ${ProjectName}-daily-batch
+      Description: Runs the batch pipeline daily at 01:00 UTC. Disabled by default so the demo only runs when you start it.
+      ScheduleExpression: "cron(0 1 * * ? *)"
+      ScheduleExpressionTimezone: UTC
+      FlexibleTimeWindow:
+        Mode: "OFF"
+      State: DISABLED
+      Target:
+        Arn: !Ref PipelineStateMachine
+        RoleArn: !GetAtt SchedulerRole.Arn
+
+  # ===================== Streaming: Kinesis -> Lambda -> Firehose -> S3 =====================
+  OrdersStream:
+    Type: AWS::Kinesis::Stream
+    Properties:
+      Name: orders-stream
+      ShardCount: 1
+      RetentionPeriodHours: 24
+      StreamModeDetails:
+        StreamMode: PROVISIONED
+
+  FirehoseRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub ${ProjectName}-firehose-role
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: firehose.amazonaws.com }
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: write-stream-zone
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: [s3:GetBucketLocation, s3:ListBucket, s3:ListBucketMultipartUploads]
+                Resource: !GetAtt DataBucket.Arn
+              - Effect: Allow
+                Action: [s3:PutObject, s3:GetObject, s3:AbortMultipartUpload]
+                Resource: !Sub ${DataBucket.Arn}/stream/*
+
+  OrdersDeliveryStream:
+    Type: AWS::KinesisFirehose::DeliveryStream
+    Properties:
+      DeliveryStreamName: !Sub ${ProjectName}-orders-to-s3
+      DeliveryStreamType: DirectPut
+      ExtendedS3DestinationConfiguration:
+        BucketARN: !GetAtt DataBucket.Arn
+        RoleARN: !GetAtt FirehoseRole.Arn
+        Prefix: "stream/orders/dt=!{timestamp:yyyy-MM-dd}/"
+        ErrorOutputPrefix: "stream/errors/!{firehose:error-output-type}/dt=!{timestamp:yyyy-MM-dd}/"
+        BufferingHints:
+          IntervalInSeconds: 60
+          SizeInMBs: 5
+        CompressionFormat: GZIP
+
+  StreamProcessorRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub ${ProjectName}-stream-processor-role
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: lambda.amazonaws.com }
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaKinesisExecutionRole
+      Policies:
+        - PolicyName: deliver-and-alert
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: firehose:PutRecordBatch
+                Resource: !GetAtt OrdersDeliveryStream.Arn
+              - Effect: Allow
+                Action: sns:Publish
+                Resource: !Ref AlertsTopic
+
+  StreamProcessorLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/orders-stream-processor
+      RetentionInDays: 7
+
+  StreamProcessorFunction:
+    Type: AWS::Lambda::Function
+    DependsOn: StreamProcessorLogGroup
+    Properties:
+      FunctionName: orders-stream-processor
+      Runtime: python3.13
+      Handler: app.handler
+      Code: ../streaming/processor
+      Role: !GetAtt StreamProcessorRole.Arn
+      MemorySize: 256
+      Timeout: 60
+      Environment:
+        Variables:
+          DELIVERY_STREAM: !Ref OrdersDeliveryStream
+          ALERT_TOPIC_ARN: !Ref AlertsTopic
+          HIGH_VALUE_THRESHOLD: !Ref HighValueThreshold
+
+  StreamProcessorTrigger:
+    Type: AWS::Lambda::EventSourceMapping
+    Properties:
+      EventSourceArn: !GetAtt OrdersStream.Arn
+      FunctionName: !Ref StreamProcessorFunction
+      # TRIM_HORIZON = start from the oldest record still in the stream. LATEST would skip
+      # events sent before the trigger started polling (seen in testing: the first 20 were missed).
+      StartingPosition: TRIM_HORIZON
+      BatchSize: 100
+      MaximumBatchingWindowInSeconds: 5
+      MaximumRetryAttempts: 3
+      BisectBatchOnFunctionError: true
+
+Outputs:
+  BucketName:
+    Value: !Ref DataBucket
+  StateMachineArn:
+    Value: !Ref PipelineStateMachine
+  AlertsTopicArn:
+    Value: !Ref AlertsTopic
+  AthenaWorkGroup:
+    Value: !Ref AthenaWorkGroup
+  OrdersStreamName:
+    Value: !Ref OrdersStream
+  DeliveryStreamName:
+    Value: !Ref OrdersDeliveryStream

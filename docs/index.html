@@ -1,0 +1,1636 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>[hidden]{display:none!important}body{margin:0}img{max-width:100%}</style>
+<title>Retail Sales Data Platform</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..800&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: long-form engineering explainer. Sticky section nav, 1180px column, hero opens on the architecture diagram.
+   Colour carries meaning: blue = batch (cold path), orange = streaming (hot path); everything else is ink on cool neutrals. */
+:root{
+  --bg:#F2F5F8; --surface:#FFFFFF; --surface-2:#E8EDF2; --ink:#0F1B2A; --ink-2:#435166; --muted:#66758A; --line:#D3DBE4;
+  --batch:#0A7FA6; --batch-wash:rgba(10,127,166,.09); --stream:#C2410C; --stream-wash:rgba(194,65,12,.09);
+  --ok:#15803D; --ok-wash:rgba(21,128,61,.11); --bad:#B42318; --bad-wash:rgba(180,35,24,.10);
+  --btn:#0F1B2A; --btn-ink:#FFFFFF; --shadow:0 1px 2px rgba(15,27,42,.10),0 4px 14px rgba(15,27,42,.06);
+  --code-bg:#0F1B2A; --code-ink:#DCE6F2; --code-muted:#8496AE; --code-key:#7FC8E3; --code-str:#F2AE7E; --code-line:#22324A;
+  --f-display:"Archivo","Arial Narrow",system-ui,sans-serif;
+  --f-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,"Cascadia Mono",Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0B111C; --surface:#111A2B; --surface-2:#18243A; --ink:#E6EDF5; --ink-2:#AAB7C8; --muted:#8696AB; --line:#26344C;
+    --batch:#1DA2C2; --batch-wash:rgba(29,162,194,.13); --stream:#E8681E; --stream-wash:rgba(232,104,30,.13);
+    --ok:#3FB96B; --ok-wash:rgba(63,185,107,.15); --bad:#F0695B; --bad-wash:rgba(240,105,91,.15);
+    --btn:#E6EDF5; --btn-ink:#0B111C; --shadow:0 1px 2px rgba(0,0,0,.4),0 4px 14px rgba(0,0,0,.25);
+    --code-bg:#070C15; --code-ink:#DCE6F2; --code-muted:#7D8FA8; --code-key:#7FC8E3; --code-str:#F2AE7E; --code-line:#1C2A40;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0B111C; --surface:#111A2B; --surface-2:#18243A; --ink:#E6EDF5; --ink-2:#AAB7C8; --muted:#8696AB; --line:#26344C;
+  --batch:#1DA2C2; --batch-wash:rgba(29,162,194,.13); --stream:#E8681E; --stream-wash:rgba(232,104,30,.13);
+  --ok:#3FB96B; --ok-wash:rgba(63,185,107,.15); --bad:#F0695B; --bad-wash:rgba(240,105,91,.15);
+  --btn:#E6EDF5; --btn-ink:#0B111C; --shadow:0 1px 2px rgba(0,0,0,.4),0 4px 14px rgba(0,0,0,.25);
+  --code-bg:#070C15; --code-ink:#DCE6F2; --code-muted:#7D8FA8; --code-key:#7FC8E3; --code-str:#F2AE7E; --code-line:#1C2A40;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+@media (prefers-reduced-motion: no-preference){ html{scroll-behavior:smooth} }
+body{background:var(--bg);color:var(--ink);font:400 16px/1.6 var(--f-body);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:var(--surface)}
+a{color:var(--batch)}
+:focus-visible{outline:2px solid var(--batch);outline-offset:2px;border-radius:4px}
+.wrap{max-width:1180px;margin-inline:auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+code,kbd,.mono{font-family:var(--f-mono);font-size:.88em}
+p code,li code,td code,dd code{background:var(--surface-2);padding:.1em .35em;border-radius:4px;overflow-wrap:anywhere}
+
+/* ---------- top bar ---------- */
+.topbar{position:sticky;top:env(safe-area-inset-top,0px);z-index:25;background:var(--surface);border-bottom:1px solid var(--line)}
+.topbar .wrap{display:flex;align-items:center;gap:20px;min-height:54px}
+.brand{font:720 15px/1 var(--f-display);font-variation-settings:"wdth" 112;white-space:nowrap;color:var(--ink);text-decoration:none;display:none}
+.brand span{color:var(--muted);font-weight:500}
+@media (min-width:860px){ .brand{display:block} }
+.nav{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;min-width:0;margin-inline:-6px}
+.nav::-webkit-scrollbar{display:none}
+.nav a{font:500 13.5px/1 var(--f-body);color:var(--ink-2);text-decoration:none;padding:9px 10px;border-radius:6px;white-space:nowrap}
+.nav a:hover{background:var(--surface-2);color:var(--ink)}
+
+/* ---------- type ---------- */
+.eyebrow{font:500 12px/1.3 var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0}
+h1,h2{font-family:var(--f-display);text-wrap:balance;color:var(--ink)}
+h1{font-variation-settings:"wdth" 116;font-weight:780;font-size:clamp(2.4rem,6.4vw,4.4rem);line-height:1;letter-spacing:-.018em;margin:14px 0 20px}
+h2{font-variation-settings:"wdth" 110;font-weight:720;font-size:clamp(1.65rem,3.2vw,2.3rem);line-height:1.1;letter-spacing:-.01em;margin:10px 0 14px}
+h3{font:600 1.12rem/1.3 var(--f-body);margin:0 0 8px;text-wrap:balance}
+h4{font:600 12px/1.3 var(--f-mono);letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin:0 0 10px}
+.lede{font-size:1.14rem;line-height:1.6;color:var(--ink-2);max-width:68ch;margin:0}
+.prose{max-width:70ch}
+.prose p{margin:0 0 14px}
+.muted{color:var(--muted)}
+
+/* ---------- sections ---------- */
+section{padding-block:72px;border-top:1px solid var(--line);scroll-margin-top:64px}
+.hero{padding-block:52px 40px;border-top:0}
+.sec-head{margin-bottom:28px}
+.stack{display:grid;gap:28px}
+
+/* ---------- hero ---------- */
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:30px 0 0}
+.facts div{background:var(--surface);padding:14px 18px}
+.facts dt{font:500 11px/1.2 var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.facts dd{margin:6px 0 0;font-weight:600;font-size:15.5px;line-height:1.35}
+
+/* ---------- panels, buttons ---------- */
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:12px}
+.panel-tools{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--line)}
+.seg{display:inline-flex;flex-wrap:wrap;background:var(--surface-2);border-radius:8px;padding:3px;gap:2px}
+.seg button{font:500 13px/1 var(--f-body);border:0;background:transparent;color:var(--ink-2);padding:8px 12px;border-radius:6px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}
+.btn{font:600 13.5px/1 var(--f-body);border:1px solid var(--btn);background:var(--btn);color:var(--btn-ink);padding:10px 14px;border-radius:8px;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+.btn.ghost:hover{background:var(--surface-2)}
+.btn:disabled{opacity:.5;cursor:default}
+.keys{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--ink-2)}
+.key{display:inline-block;width:20px;height:3px;border-radius:2px;vertical-align:middle;margin-right:7px}
+.key.s{background:var(--stream)} .key.b{background:var(--batch)} .key.n{background:var(--ink-2)}
+.scroll-x{overflow-x:auto;-webkit-overflow-scrolling:touch}
+figure{margin:0}
+figcaption{font-size:14px;color:var(--ink-2);padding:14px 16px;border-top:1px solid var(--line);line-height:1.55}
+.note{font-size:13px;color:var(--muted)}
+
+/* ---------- architecture svg ---------- */
+.arch-svg{display:block;width:100%;min-width:940px;height:auto;padding:14px 10px}
+.arch-svg text{font-family:var(--f-body)}
+.node rect{fill:var(--surface);stroke-width:1.6}
+.node.s rect{stroke:var(--stream)} .node.b rect{stroke:var(--batch)} .node.n rect{stroke:var(--ink-2)}
+.nt{font-size:12.5px;font-weight:600;fill:var(--ink);text-anchor:middle}
+.ns{font-family:var(--f-mono)!important;font-size:10.5px;fill:var(--muted);text-anchor:middle}
+.edge{font-family:var(--f-mono)!important;font-size:10.5px;fill:var(--ink-2);text-anchor:middle}
+.edge.l{text-anchor:start}
+.lane-label{font-family:var(--f-mono)!important;font-size:11px;font-weight:600;letter-spacing:.08em;fill:var(--ink-2)}
+.sw.s{fill:var(--stream)} .sw.b{fill:var(--batch)} .sw.n{fill:var(--ink-2)}
+.flow{fill:none;stroke-width:1.7;stroke-dasharray:5 4}
+.flow.s{stroke:var(--stream)} .flow.b{stroke:var(--batch)} .flow.n{stroke:var(--ink-2)}
+.ah.s{fill:var(--stream)} .ah.b{fill:var(--batch)} .ah.n{fill:var(--ink-2)} .ah.bad{fill:var(--bad)} .ah.ink{fill:var(--ink-2)}
+@media (prefers-reduced-motion: no-preference){ .flow{animation:march 1.1s linear infinite} }
+@keyframes march{to{stroke-dashoffset:-18}}
+.bracket{fill:var(--batch-wash);stroke:var(--batch);stroke-width:1.4;stroke-dasharray:7 5}
+.bracket-label{font-size:12px;font-weight:600;fill:var(--ink)}
+.band{fill:var(--surface-2)}
+.band-item{font-size:12px;fill:var(--ink-2)} .band-item .b{font-weight:600;fill:var(--ink)}
+.lane-stream,.lane-batch{transition:opacity .25s}
+#arch[data-focus="batch"] .lane-stream,#arch[data-focus="stream"] .lane-batch{opacity:.12}
+
+/* ---------- tables ---------- */
+.table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th,td{text-align:left;padding:11px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font:600 12px/1.3 var(--f-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);background:var(--surface-2);white-space:nowrap}
+tr:last-child td{border-bottom:0}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.t-ok{color:var(--ok);font-weight:600} .t-bad{color:var(--bad);font-weight:600}
+
+/* ---------- requirement map ---------- */
+.req{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--surface)}
+.req > div{padding:14px 18px;border-bottom:1px solid var(--line)}
+.req > div:nth-last-child(-n+2){border-bottom:0}
+.req .ask{background:var(--surface-2);font-weight:500}
+.req .ans{color:var(--ink-2)}
+.req .hdr{font:600 12px/1.3 var(--f-mono);letter-spacing:.07em;text-transform:uppercase;color:var(--muted);padding-block:10px}
+.tag{display:inline-block;font:600 11px/1 var(--f-mono);letter-spacing:.04em;padding:4px 7px;border-radius:5px;margin-right:6px;vertical-align:1px}
+.tag.s{background:var(--stream-wash);color:var(--ink)} .tag.b{background:var(--batch-wash);color:var(--ink)} .tag.n{background:var(--surface-2);color:var(--ink-2);border:1px solid var(--line)}
+.tag .dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px;vertical-align:0}
+.tag.s .dot{background:var(--stream)} .tag.b .dot{background:var(--batch)} .tag.n .dot{background:var(--ink-2)}
+@media (max-width:640px){ .req{grid-template-columns:1fr} .req .hdr:nth-child(2){display:none} .req > div:nth-last-child(2){border-bottom:1px solid var(--line)} }
+
+/* ---------- service spec sheet ---------- */
+.layer{display:grid;grid-template-columns:200px minmax(0,1fr);gap:0 28px;padding-block:22px;border-top:1px solid var(--line)}
+.layer:first-child{border-top:0;padding-top:0}
+.layer-name{font:700 1.05rem/1.2 var(--f-display);font-variation-settings:"wdth" 108;margin:2px 0 0}
+.layer-name small{display:block;font:400 13px/1.45 var(--f-body);color:var(--muted);margin-top:6px;font-variation-settings:normal}
+.svc-list{display:grid;gap:14px}
+.svc{display:grid;grid-template-columns:230px minmax(0,1fr);gap:6px 24px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px 18px}
+.svc-name{font-weight:600;font-size:15.5px;line-height:1.3}
+.svc-res{font:400 12px/1.4 var(--f-mono);color:var(--muted);margin-top:4px;overflow-wrap:anywhere}
+.svc-used{margin-top:8px}
+.svc dl{margin:0;display:grid;grid-template-columns:62px minmax(0,1fr);gap:6px 12px;font-size:14.5px;line-height:1.5}
+.svc dt{font:600 11px/1.9 var(--f-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.svc dd{margin:0;color:var(--ink-2)}
+.svc dd:first-of-type{color:var(--ink)}
+@media (max-width:900px){ .layer{grid-template-columns:1fr;gap:12px} .svc{grid-template-columns:1fr} }
+
+/* ---------- code ---------- */
+.code{position:relative;background:var(--code-bg);border-radius:10px;color:var(--code-ink);min-width:0}
+.code-title{font:500 12px/1 var(--f-mono);color:var(--code-muted);padding:12px 16px 0;letter-spacing:.02em}
+.code pre{margin:0;padding:12px 16px 16px;overflow-x:auto;font:400 13px/1.6 var(--f-mono);tab-size:2}
+.code pre code{font-size:inherit;background:none;padding:0}
+.code .tk{color:var(--code-key)} .code .ts{color:var(--code-str)} .code .tc{color:var(--code-muted);font-style:italic}
+.copy{position:absolute;top:8px;right:8px;font:500 12px/1 var(--f-body);background:var(--code-line);color:var(--code-ink);border:0;border-radius:6px;padding:7px 10px;cursor:pointer}
+.copy:hover{filter:brightness(1.25)}
+
+/* ---------- two-column helpers ---------- */
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:24px}
+.cols > *{min-width:0}
+
+/* ---------- data lake ---------- */
+.tree{font:400 13px/1.75 var(--f-mono);white-space:pre;overflow-x:auto;padding:16px 18px;background:var(--surface);border:1px solid var(--line);border-radius:10px;margin:0;color:var(--ink)}
+.tree .c{color:var(--muted)} .tree .zs{color:var(--stream);font-weight:600} .tree .zb{color:var(--batch);font-weight:600}
+.flowline{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font:500 13px/1.3 var(--f-mono);color:var(--ink-2);margin-top:14px}
+.flowline b{font-weight:600;color:var(--ink)}
+
+/* ---------- step functions ---------- */
+.sf{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:0}
+.sf-diagram{padding:16px;border-right:1px solid var(--line);min-width:0}
+.sf-svg{display:block;width:100%;max-width:560px;height:auto;margin-inline:auto}
+.sf-svg text{font-family:var(--f-body)}
+.st rect{fill:var(--surface);stroke:var(--line);stroke-width:1.5;transition:fill .2s,stroke .2s}
+.st.pass rect{stroke-dasharray:4 3}
+.st-name{font-size:12.5px;font-weight:600;fill:var(--ink)}
+.st-type{font-family:var(--f-mono)!important;font-size:10px;fill:var(--muted);text-anchor:end}
+.st.is-done rect{stroke:var(--batch)}
+.st.is-active rect{stroke:var(--batch);fill:var(--batch-wash);stroke-width:2.6}
+.st.is-fail rect{stroke:var(--bad);fill:var(--bad-wash);stroke-width:2.6}
+.st.end-ok rect{stroke:var(--ok);fill:var(--ok-wash);stroke-width:2.4}
+.st.end-bad rect{stroke:var(--bad);fill:var(--bad-wash);stroke-width:2.4}
+.sf-edge{fill:none;stroke:var(--ink-2);stroke-width:1.4}
+.sf-catch{fill:none;stroke:var(--bad);stroke-width:1.4;stroke-dasharray:4 4;transition:stroke-width .2s}
+.sf-catch.is-active{stroke-width:3}
+.sf-lbl{font-family:var(--f-mono)!important;font-size:10px;fill:var(--ink-2)}
+.sf-note{font-size:11px;fill:var(--ink-2)} .sf-note.h{font-weight:600;fill:var(--ink)}
+.sf-start{fill:var(--ink)}
+.sf-side{display:flex;flex-direction:column;min-width:0}
+.sf-controls{display:flex;flex-wrap:wrap;gap:8px;padding:16px;border-bottom:1px solid var(--line)}
+.sf-status{font:500 13px/1.4 var(--f-mono);padding:12px 16px;border-bottom:1px solid var(--line);color:var(--ink-2)}
+.sf-status b{color:var(--ink)}
+.pill{display:inline-block;font:600 11px/1 var(--f-mono);padding:4px 8px;border-radius:99px;letter-spacing:.04em}
+.pill.ok{background:var(--ok-wash);color:var(--ok)} .pill.bad{background:var(--bad-wash);color:var(--bad)} .pill.run{background:var(--batch-wash);color:var(--batch)}
+.log{list-style:none;margin:0;padding:8px 0;font:400 12.5px/1.5 var(--f-mono);overflow-y:auto;max-height:520px;flex:1}
+.log li{display:grid;grid-template-columns:52px minmax(0,1fr);gap:10px;padding:5px 16px}
+.log li.new{background:var(--batch-wash)}
+.log .t{color:var(--muted);font-variant-numeric:tabular-nums}
+.log .m{overflow-wrap:anywhere;color:var(--ink)}
+.log li.err .m{color:var(--bad)}
+@media (max-width:900px){ .sf{grid-template-columns:1fr} .sf-diagram{border-right:0;border-bottom:1px solid var(--line)} .log{max-height:340px} }
+.concepts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.concepts div{background:var(--surface);padding:16px 18px}
+.concepts dt{font-weight:600;margin-bottom:4px}
+.concepts dt code{font-size:.85em}
+.concepts dd{margin:0;font-size:14.5px;color:var(--ink-2)}
+
+/* ---------- streaming ---------- */
+.lifecycle{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px}
+.lifecycle > div{min-width:0;display:flex;flex-direction:column;gap:10px}
+.lc-step{font:600 12px/1.3 var(--f-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2)}
+.lc-step span{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--stream-wash);color:var(--ink);margin-right:8px;font-size:11px;letter-spacing:0}
+.sim-grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,.8fr) minmax(0,1fr)}
+.sim-grid > div{padding:16px;min-width:0;border-right:1px solid var(--line)}
+.sim-grid > div:last-child{border-right:0}
+@media (max-width:980px){ .sim-grid{grid-template-columns:1fr} .sim-grid > div{border-right:0;border-bottom:1px solid var(--line)} .sim-grid > div:last-child{border-bottom:0} }
+.feed{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.feed li{display:grid;grid-template-columns:62px minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:13px}
+.feed li.fresh{border-color:var(--stream)}
+.feed .ft{font:400 11.5px/1 var(--f-mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.feed .fo{min-width:0}
+.feed .fo b{font:500 12px/1.3 var(--f-mono);display:block;overflow-wrap:anywhere}
+.feed .fo span{color:var(--ink-2);font-size:12.5px}
+.chip{font:600 10.5px/1.25 var(--f-mono);letter-spacing:.03em;padding:4px 7px;border-radius:5px;text-align:right;max-width:150px}
+.chip.ok{background:var(--ok-wash);color:var(--ok)} .chip.bad{background:var(--bad-wash);color:var(--bad)} .chip.hv{background:var(--stream-wash);color:var(--ink)}
+.stats{display:grid;gap:12px;margin:0}
+.stats div{display:flex;justify-content:space-between;align-items:baseline;gap:10px;border-bottom:1px solid var(--line);padding-bottom:8px}
+.stats dt{font-size:13.5px;color:var(--ink-2)}
+.stats dd{margin:0;font:600 18px/1 var(--f-body);font-variant-numeric:tabular-nums}
+.buffer{height:10px;background:var(--surface-2);border-radius:99px;overflow:hidden;margin:6px 0 8px}
+.buffer i{display:block;height:100%;width:0;background:var(--stream);border-radius:99px}
+.files{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}
+.files li{font:400 11.5px/1.45 var(--f-mono);padding:8px 10px;border:1px solid var(--line);border-radius:8px;overflow-wrap:anywhere;color:var(--ink-2)}
+.files li b{color:var(--ink);font-weight:600}
+.files li.fresh{border-color:var(--stream)}
+
+/* ---------- quicksight / dashboard ---------- */
+.dash{padding:18px}
+.dash-head{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between;margin-bottom:16px}
+.dash-title{font:700 1.2rem/1.2 var(--f-display);font-variation-settings:"wdth" 106;margin:0}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px;margin-bottom:16px}
+.kpi{border:1px solid var(--line);border-radius:10px;padding:14px 16px;background:var(--surface)}
+.kpi .l{font-size:13px;color:var(--ink-2)}
+.kpi .v{font:600 30px/1.1 var(--f-body);margin-top:6px;letter-spacing:-.01em}
+.kpi .d{font-size:12.5px;color:var(--muted);margin-top:4px}
+.dash-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.dash-grid .wide{grid-column:1 / -1}
+@media (max-width:760px){ .dash-grid{grid-template-columns:1fr} }
+.chart{border:1px solid var(--line);border-radius:10px;padding:14px 16px;background:var(--surface);min-width:0}
+.chart h3{font-size:15px;margin:0 0 2px}
+.chart .sub{font-size:12.5px;color:var(--muted);margin:0 0 10px}
+#chart-monthly{width:100%;min-height:240px}
+#chart-monthly svg{display:block}
+.grid-line{stroke:var(--line);stroke-width:1}
+.tick{font:400 11px var(--f-mono);fill:var(--muted)}
+.val{font:600 11.5px var(--f-body);fill:var(--ink)}
+.col{fill:var(--batch);transition:opacity .15s}
+.hit{fill:transparent;cursor:default;outline:none}
+.hit:focus-visible{fill:var(--batch-wash)}
+.dim .col:not(.on){opacity:.45}
+.bars{display:grid;gap:10px}
+.bar-row{display:grid;grid-template-columns:92px minmax(0,1fr);gap:10px;align-items:center;font-size:13.5px}
+.bar-row .nm{color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar-area{display:flex;align-items:center;gap:8px;min-width:0;outline:none;border-radius:4px}
+.bar-fill{height:14px;background:var(--batch);border-radius:0 4px 4px 0;flex:none;transition:opacity .15s}
+.bar-area:hover .bar-fill,.bar-area:focus-visible .bar-fill{opacity:.8}
+.bar-area .bv{font:600 12.5px/1 var(--f-body);font-variant-numeric:tabular-nums;white-space:nowrap}
+.tip{position:fixed;z-index:50;pointer-events:none;background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow);border-radius:8px;padding:8px 10px;font-size:13px;line-height:1.35;min-width:140px}
+.tip strong{display:block;font-size:15px;font-variant-numeric:tabular-nums}
+.tip span{color:var(--ink-2)}
+details.data{margin-top:12px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+details.data summary{cursor:pointer;padding:12px 16px;font-weight:500;font-size:14px}
+details.data .table-wrap{border:0;border-top:1px solid var(--line);border-radius:0 0 10px 10px}
+.qs-steps{counter-reset:qs;list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.qs-steps li{counter-increment:qs;display:grid;grid-template-columns:30px minmax(0,1fr);gap:12px;align-items:start}
+.qs-steps li::before{content:counter(qs);display:grid;place-items:center;width:26px;height:26px;border-radius:50%;border:1px solid var(--line);background:var(--surface);font:600 12px/1 var(--f-mono)}
+.qs-steps b{font-weight:600}
+
+/* ---------- runbook ---------- */
+.progress{display:flex;align-items:center;gap:14px;margin:0 0 20px;font-size:14px;color:var(--ink-2)}
+.progress .track{flex:1;max-width:320px;height:8px;border-radius:99px;background:var(--surface-2);overflow:hidden}
+.progress .track i{display:block;height:100%;background:var(--ok);width:0;transition:width .3s}
+.phases{list-style:none;margin:0;padding:0;display:grid;gap:14px}
+.phase{display:grid;grid-template-columns:52px minmax(0,1fr);gap:0 16px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px}
+.phase-no{font:760 28px/1 var(--f-display);font-variation-settings:"wdth" 112;color:var(--muted);font-variant-numeric:tabular-nums}
+.phase.done .phase-no{color:var(--ok)}
+.phase-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 16px;margin-bottom:8px}
+.phase-head h3{margin:0;font-size:1.15rem}
+.phase-meta{font:500 12px/1 var(--f-mono);color:var(--muted)}
+.phase-body{display:grid;gap:12px;min-width:0}
+.phase-body p,.phase-body ul,.phase-body ol{margin:0}
+.phase-body ul,.phase-body ol{padding-left:20px;display:grid;gap:4px}
+.check{display:inline-flex;align-items:center;gap:8px;font-size:13.5px;font-weight:500;color:var(--ink-2);cursor:pointer;user-select:none;margin-top:4px}
+.check input{width:18px;height:18px;accent-color:var(--ok);margin:0}
+.expect{border-left:3px solid var(--ok);padding:8px 12px;background:var(--ok-wash);border-radius:0 8px 8px 0;font-size:14px}
+.expect b{font-weight:600}
+@media (max-width:560px){ .phase{grid-template-columns:1fr;gap:8px} }
+
+/* ---------- explain ---------- */
+.pitch{margin:0;padding:22px 24px;background:var(--surface);border:1px solid var(--line);border-radius:12px;font-size:1.06rem;line-height:1.7;max-width:80ch}
+.pitch p{margin:0 0 12px}
+.pitch p:last-child{margin:0}
+.qa{display:grid;gap:10px}
+.qa details{background:var(--surface);border:1px solid var(--line);border-radius:10px}
+.qa summary{cursor:pointer;padding:14px 18px;font-weight:600;list-style-position:outside;margin-left:18px}
+.qa details > div{padding:0 18px 16px;color:var(--ink-2);max-width:78ch}
+.qa details > div p{margin:0 0 8px}
+footer{padding-block:36px 56px;border-top:1px solid var(--line);font-size:13.5px;color:var(--muted)}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap">
+    <a class="brand" href="#top">Retail Sales Data Platform <span>· AWS</span></a>
+    <nav class="nav" aria-label="Sections">
+      <a href="#architecture">Architecture</a>
+      <a href="#business">Business case</a>
+      <a href="#services">Services</a>
+      <a href="#data">Data lake</a>
+      <a href="#batch">Batch · Step Functions</a>
+      <a href="#streaming">Streaming</a>
+      <a href="#quicksight">QuickSight</a>
+      <a href="#tested">Test results</a>
+      <a href="#production">Production</a>
+      <a href="#cost">Cost</a>
+      <a href="#steps">Start-to-finish steps</a>
+      <a href="#explain">Explain it</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap" id="top">
+
+<!-- =============================== HERO + ARCHITECTURE =============================== -->
+<section class="hero" id="architecture">
+  <p class="eyebrow">AWS data engineering project · batch + real-time</p>
+  <h1>Retail Sales Data Platform</h1>
+  <p class="lede">A serverless platform for a retailer that sells online and in stores. A daily batch pipeline turns the sales export into clean, query-ready tables. A streaming pipeline makes every new order queryable within about two minutes and flags big orders in seconds. QuickSight puts both in front of the business.</p>
+
+  <dl class="facts">
+    <div><dt>Services</dt><dd>13 AWS services, all serverless</dd></div>
+    <div><dt>Pipelines</dt><dd>Daily batch + live stream into one S3 data lake</dd></div>
+    <div><dt>Data freshness</dt><dd>Batch: daily · Stream: about 1–2 min</dd></div>
+    <div><dt>Infrastructure</dt><dd>1 CloudFormation stack, 19 resources</dd></div>
+  </dl>
+
+  <div class="panel" style="margin-top:28px">
+    <div class="panel-tools">
+      <div class="seg" role="group" aria-label="Highlight a path">
+        <button type="button" data-lane-btn="all" aria-pressed="true">Both paths</button>
+        <button type="button" data-lane-btn="batch" aria-pressed="false">Batch path</button>
+        <button type="button" data-lane-btn="stream" aria-pressed="false">Streaming path</button>
+      </div>
+      <div class="keys" aria-hidden="true">
+        <span><i class="key s"></i>Streaming (hot path)</span>
+        <span><i class="key b"></i>Batch (cold path)</span>
+        <span><i class="key n"></i>Serving</span>
+      </div>
+    </div>
+    <figure id="arch" data-focus="all">
+      <div class="scroll-x">
+        <svg class="arch-svg" viewBox="0 0 1240 630" role="img" aria-label="Architecture. Live orders flow from a producer through Kinesis Data Streams, Lambda and Data Firehose into the S3 stream zone. The daily sales export lands in the S3 raw zone and is cleaned by a Glue ETL job into the curated zone, then catalogued by a Glue crawler; Step Functions orchestrates these steps and EventBridge Scheduler starts them. Both paths register tables in the Glue Data Catalog, which Athena queries and QuickSight visualises. SNS sends alerts from Lambda and Step Functions.">
+          <defs>
+            <marker id="ah-s" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah s"/></marker>
+            <marker id="ah-b" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah b"/></marker>
+            <marker id="ah-n" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah n"/></marker>
+          </defs>
+
+          <!-- ===== streaming lane ===== -->
+          <g class="lane-stream">
+            <rect x="24" y="17" width="10" height="10" rx="2" class="sw s"/>
+            <text x="42" y="26" class="lane-label">HOT PATH · STREAMING · LIVE ORDERS</text>
+            <g class="node s"><rect x="24" y="44" width="160" height="60" rx="6"/><text x="104" y="70" class="nt">Order events</text><text x="104" y="89" class="ns">streaming/producer.py</text></g>
+            <g class="node s"><rect x="268" y="44" width="160" height="60" rx="6"/><text x="348" y="70" class="nt">Kinesis Data Streams</text><text x="348" y="89" class="ns">orders-stream · 1 shard</text></g>
+            <g class="node s"><rect x="512" y="44" width="160" height="60" rx="6"/><text x="592" y="70" class="nt">AWS Lambda</text><text x="592" y="89" class="ns">orders-stream-processor</text></g>
+            <g class="node s"><rect x="756" y="44" width="160" height="60" rx="6"/><text x="836" y="70" class="nt">Data Firehose</text><text x="836" y="89" class="ns">buffer 60 s · GZIP</text></g>
+            <g class="node s"><rect x="1000" y="44" width="160" height="60" rx="6"/><text x="1080" y="70" class="nt">S3 · stream zone</text><text x="1080" y="89" class="ns">stream/orders/dt=…/</text></g>
+            <path class="flow s" d="M184,74 H267" marker-end="url(#ah-s)"/><text x="226" y="66" class="edge">PutRecords</text>
+            <path class="flow s" d="M428,74 H511" marker-end="url(#ah-s)"/><text x="470" y="66" class="edge">≤100 / 5 s</text>
+            <path class="flow s" d="M672,74 H755" marker-end="url(#ah-s)"/><text x="714" y="66" class="edge">valid orders</text>
+            <path class="flow s" d="M916,74 H999" marker-end="url(#ah-s)"/><text x="958" y="66" class="edge">files · 60 s</text>
+            <path class="flow s" d="M1160,74 H1200 V466 H1161" marker-end="url(#ah-s)"/>
+            <text class="edge" transform="translate(1222 270) rotate(90)">table orders_stream · partition projection</text>
+            <path class="flow s" d="M592,104 V149" marker-end="url(#ah-s)"/><text x="600" y="131" class="edge l">order ≥ 2,500</text>
+          </g>
+
+          <!-- ===== shared: alerts ===== -->
+          <g class="node n"><rect x="512" y="150" width="160" height="48" rx="6"/><text x="592" y="171" class="nt">Amazon SNS</text><text x="592" y="188" class="ns">pipeline-alerts</text></g>
+
+          <!-- ===== batch lane ===== -->
+          <g class="lane-batch">
+            <rect x="24" y="229" width="10" height="10" rx="2" class="sw b"/>
+            <text x="42" y="238" class="lane-label">COLD PATH · BATCH · DAILY</text>
+            <g class="node b"><rect x="268" y="150" width="160" height="48" rx="6"/><text x="348" y="171" class="nt">EventBridge Scheduler</text><text x="348" y="188" class="ns">daily · 01:00 UTC</text></g>
+            <path class="flow b" d="M348,198 V262 H497" marker-end="url(#ah-b)"/><text x="423" y="255" class="edge">starts the run</text>
+            <rect x="498" y="250" width="676" height="130" rx="10" class="bracket"/>
+            <text x="514" y="270" class="bracket-label">AWS Step Functions · sales-data-pipeline</text>
+            <path class="flow b" d="M592,250 V199" marker-end="url(#ah-b)"/><text x="600" y="230" class="edge l">succeeded / failed</text>
+            <g class="node b"><rect x="24" y="294" width="160" height="60" rx="6"/><text x="104" y="320" class="nt">Daily sales export</text><text x="104" y="339" class="ns">data/sales.csv</text></g>
+            <g class="node b"><rect x="268" y="294" width="160" height="60" rx="6"/><text x="348" y="320" class="nt">S3 · raw zone</text><text x="348" y="339" class="ns">raw/sales/sales.csv</text></g>
+            <g class="node b"><rect x="512" y="294" width="160" height="60" rx="6"/><text x="592" y="320" class="nt">Glue ETL job</text><text x="592" y="339" class="ns">sales-etl-job · Spark</text></g>
+            <g class="node b"><rect x="756" y="294" width="160" height="60" rx="6"/><text x="836" y="320" class="nt">S3 · curated zone</text><text x="836" y="339" class="ns">Parquet by year/month</text></g>
+            <g class="node b"><rect x="1000" y="294" width="160" height="60" rx="6"/><text x="1080" y="320" class="nt">Glue Crawler</text><text x="1080" y="339" class="ns">sales-curated-crawler</text></g>
+            <path class="flow b" d="M184,324 H267" marker-end="url(#ah-b)"/><text x="226" y="316" class="edge">upload</text>
+            <path class="flow b" d="M428,324 H511" marker-end="url(#ah-b)"/><text x="470" y="316" class="edge">read CSV</text>
+            <path class="flow b" d="M672,324 H755" marker-end="url(#ah-b)"/><text x="714" y="316" class="edge">write Parquet</text>
+            <path class="flow b" d="M916,324 H999" marker-end="url(#ah-b)"/><text x="958" y="316" class="edge">infer schema</text>
+            <path class="flow b" d="M1080,354 V435" marker-end="url(#ah-b)"/><text x="1088" y="404" class="edge l">table sales</text>
+            <path class="flow b" d="M836,380 V435" marker-end="url(#ah-b)"/><text x="844" y="412" class="edge l">quality check</text>
+          </g>
+
+          <!-- ===== serving ===== -->
+          <g>
+            <rect x="24" y="411" width="10" height="10" rx="2" class="sw n"/>
+            <text x="42" y="420" class="lane-label">SERVE · QUERY AND VISUALISE</text>
+            <g class="node n"><rect x="1000" y="436" width="160" height="60" rx="6"/><text x="1080" y="462" class="nt">Glue Data Catalog</text><text x="1080" y="481" class="ns">sales_db</text></g>
+            <g class="node n"><rect x="756" y="436" width="160" height="60" rx="6"/><text x="836" y="462" class="nt">Amazon Athena</text><text x="836" y="481" class="ns">data-engg-demo-wg</text></g>
+            <g class="node n"><rect x="512" y="436" width="160" height="60" rx="6"/><text x="592" y="462" class="nt">Amazon QuickSight</text><text x="592" y="481" class="ns">SPICE + Direct Query</text></g>
+            <g class="node n"><rect x="268" y="436" width="160" height="60" rx="6"/><text x="348" y="462" class="nt">Business users</text><text x="348" y="481" class="ns">finance · operations</text></g>
+            <path class="flow n" d="M1000,466 H917" marker-end="url(#ah-n)"/><text x="958" y="458" class="edge">schemas</text>
+            <path class="flow n" d="M756,466 H673" marker-end="url(#ah-n)"/><text x="714" y="458" class="edge">SQL results</text>
+            <path class="flow n" d="M512,466 H429" marker-end="url(#ah-n)"/><text x="470" y="458" class="edge">dashboards</text>
+            <rect x="24" y="540" width="1136" height="76" rx="8" class="band"/>
+            <text x="44" y="564" class="lane-label">ACROSS EVERY STEP</text>
+            <text x="44" y="596" class="band-item"><tspan class="b">IAM</tspan> · 5 least-privilege roles</text>
+            <text x="330" y="596" class="band-item"><tspan class="b">CloudFormation</tspan> · 1 stack, 19 resources</text>
+            <text x="650" y="596" class="band-item"><tspan class="b">CloudWatch</tspan> · logs + custom metrics</text>
+            <text x="920" y="596" class="band-item"><tspan class="b">S3</tspan> · encrypted, no public access</text>
+          </g>
+        </svg>
+      </div>
+      <figcaption>Two paths feed one data lake. <b>Orange:</b> live orders go Kinesis → Lambda → Firehose → S3 and can be queried about a minute later, while orders of 2,500 or more trigger an SNS alert within seconds. <b>Blue:</b> each night the sales export is cleaned by Glue and catalogued, with Step Functions running each step, checking the result and reporting success or failure. Both end up as tables in the Glue Data Catalog. Athena queries those tables and QuickSight turns the results into dashboards. Use the buttons above to highlight one path.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- =============================== BUSINESS CASE =============================== -->
+<section id="business">
+  <div class="sec-head">
+    <p class="eyebrow">Business case</p>
+    <h2>What the business asked for, and how the design answers it</h2>
+    <p class="lede">The scenario is a retail company with a website and physical stores. Finance closes the books from daily sales. Operations wants to watch orders as they happen. Analysts want SQL and managers want dashboards, and a small team has to run all of it.</p>
+  </div>
+  <div class="req" role="table" aria-label="Requirements mapped to design">
+    <div class="hdr" role="columnheader">Requirement</div><div class="hdr" role="columnheader">Design decision</div>
+    <div class="ask">Finance needs trusted daily sales figures every morning</div>
+    <div class="ans"><span class="tag b"><span class="dot"></span>Batch</span>Glue ETL cleans the export, an Athena check confirms the load, and EventBridge Scheduler starts it at 01:00 UTC.</div>
+    <div class="ask">Operations wants to see orders as they happen</div>
+    <div class="ans"><span class="tag s"><span class="dot"></span>Stream</span>Kinesis → Lambda → Firehose → S3. New orders can be queried in about 1–2 minutes.</div>
+    <div class="ask">Large orders must be flagged immediately</div>
+    <div class="ans"><span class="tag s"><span class="dot"></span>Stream</span>Lambda publishes an SNS alert for any order of 2,500 or more, seconds after it is placed.</div>
+    <div class="ask">Bad data must not reach reports</div>
+    <div class="ans"><span class="tag b"><span class="dot"></span>Batch</span>Glue rejects invalid rows (130 of 5,050 in the sample) and the pipeline fails if the table is empty. <span class="tag s"><span class="dot"></span>Stream</span>Lambda rejects invalid events and counts them.</div>
+    <div class="ask">Analysts want SQL without managing servers</div>
+    <div class="ans"><span class="tag n"><span class="dot"></span>Serve</span>Athena queries the Glue Data Catalog tables directly on S3.</div>
+    <div class="ask">Managers want dashboards</div>
+    <div class="ans"><span class="tag n"><span class="dot"></span>Serve</span>QuickSight: SPICE for the daily data, Direct Query for the live view.</div>
+    <div class="ask">Small team, low running cost, repeatable setup</div>
+    <div class="ans"><span class="tag n"><span class="dot"></span>All</span>Everything is serverless and paid per use, defined in one CloudFormation template that deploys or deletes with one command.</div>
+  </div>
+</section>
+
+<!-- =============================== SERVICES =============================== -->
+<section id="services">
+  <div class="sec-head">
+    <p class="eyebrow">Services and their purpose</p>
+    <h2>Why each of the 13 services is in the design</h2>
+    <p class="lede">Grouped by the job they do. For each one: what it does in this project, why it was chosen over the obvious alternative, and how it is configured.</p>
+  </div>
+
+  <div>
+    <div class="layer">
+      <p class="layer-name">Ingest<small>Getting data in, as a file or as live events</small></p>
+      <div class="svc-list">
+        <article class="svc">
+          <div><div class="svc-name">Amazon Kinesis Data Streams</div><div class="svc-res">orders-stream</div><div class="svc-used"><span class="tag s"><span class="dot"></span>Stream</span></div></div>
+          <dl><dt>Does</dt><dd>Receives live order events from the website and store tills and keeps them for 24 hours.</dd>
+              <dt>Why</dt><dd>Keeps events in order for each customer, lets several consumers read the same events, and can replay them after a failure. SQS would delete each message once it was read.</dd>
+              <dt>Set to</dt><dd>1 provisioned shard (takes up to 1 MB/s or 1,000 records/s), partition key <code>customer_id</code>, 24 h retention.</dd></dl>
+        </article>
+        <article class="svc">
+          <div><div class="svc-name">Amazon Data Firehose</div><div class="svc-res">data-engg-demo-orders-to-s3</div><div class="svc-used"><span class="tag s"><span class="dot"></span>Stream</span></div></div>
+          <dl><dt>Does</dt><dd>Collects processed orders into compressed files and writes them to the stream zone in S3.</dd>
+              <dt>Why</dt><dd>Lambda gets small batches every few seconds. Writing those straight to S3 would create thousands of tiny files that slow Athena down. Firehose buffers, compresses, adds date folders and retries delivery for you.</dd>
+              <dt>Set to</dt><dd>Flush every 60 s or 5 MB, GZIP, prefix <code>stream/orders/dt=YYYY-MM-DD/</code>, failed deliveries to <code>stream/errors/</code>.</dd></dl>
+        </article>
+      </div>
+    </div>
+
+    <div class="layer">
+      <p class="layer-name">Process<small>Cleaning, validating and enriching</small></p>
+      <div class="svc-list">
+        <article class="svc">
+          <div><div class="svc-name">AWS Lambda</div><div class="svc-res">orders-stream-processor</div><div class="svc-used"><span class="tag s"><span class="dot"></span>Stream</span></div></div>
+          <dl><dt>Does</dt><dd>Reads batches from Kinesis, validates and enriches each order, sends valid ones to Firehose, alerts on high-value orders and publishes metrics.</dd>
+              <dt>Why</dt><dd>Runs only when events arrive, scales with the number of shards, and has no servers to manage. A Spark streaming cluster would be far more than this volume needs.</dd>
+              <dt>Set to</dt><dd>Python 3.13. Batches of up to 100 records or 5 s, 3 retries, and a failing batch is split in half to find the bad record.</dd></dl>
+        </article>
+        <article class="svc">
+          <div><div class="svc-name">AWS Glue (ETL job)</div><div class="svc-res">sales-etl-job</div><div class="svc-used"><span class="tag b"><span class="dot"></span>Batch</span></div></div>
+          <dl><dt>Does</dt><dd>Cleans the raw CSV: trims and standardises text, drops rows with missing or invalid values, removes duplicate orders, adds <code>total_amount</code>, and writes Parquet partitioned by year and month.</dd>
+              <dt>Why</dt><dd>Serverless Apache Spark. The same script handles 5,000 rows or 5 billion by adding workers, with no cluster to run.</dd>
+              <dt>Set to</dt><dd>Glue 5.0, 2 × G.1X workers, 15-minute timeout.</dd></dl>
+        </article>
+      </div>
+    </div>
+
+    <div class="layer">
+      <p class="layer-name">Store<small>One bucket, separate zones</small></p>
+      <div class="svc-list">
+        <article class="svc">
+          <div><div class="svc-name">Amazon S3</div><div class="svc-res">data-engg-demo-&lt;account-id&gt;</div><div class="svc-used"><span class="tag b"><span class="dot"></span>Batch</span><span class="tag s"><span class="dot"></span>Stream</span></div></div>
+          <dl><dt>Does</dt><dd>Holds the data lake. Raw keeps files exactly as received, curated holds clean Parquet, stream holds live orders, and Athena writes its results here too.</dd>
+              <dt>Why</dt><dd>Cheap, very durable storage that every analytics service can read. Storage stays separate from compute, so each can scale on its own.</dd>
+              <dt>Set to</dt><dd>Block Public Access on, default encryption, folder-style partitions so queries skip what they don't need.</dd></dl>
+        </article>
+      </div>
+    </div>
+
+    <div class="layer">
+      <p class="layer-name">Catalog &amp; query<small>Turning files into tables</small></p>
+      <div class="svc-list">
+        <article class="svc">
+          <div><div class="svc-name">AWS Glue Data Catalog + Crawler</div><div class="svc-res">sales_db · sales-curated-crawler</div><div class="svc-used"><span class="tag n"><span class="dot"></span>Serve</span></div></div>
+          <dl><dt>Does</dt><dd>Stores the table definitions <code>sales</code> and <code>orders_stream</code>. The crawler scans the curated Parquet and registers new partitions and columns.</dd>
+              <dt>Why</dt><dd>One shared schema for Athena, QuickSight, Glue, EMR and Redshift Spectrum. <code>orders_stream</code> uses partition projection, so new stream folders can be queried without running a crawler.</dd>
+              <dt>Set to</dt><dd>The crawler updates the table in place. Stream partitions are projected from 2025-01-01 to today.</dd></dl>
+        </article>
+        <article class="svc">
+          <div><div class="svc-name">Amazon Athena</div><div class="svc-res">workgroup data-engg-demo-wg</div><div class="svc-used"><span class="tag n"><span class="dot"></span>Serve</span></div></div>
+          <dl><dt>Does</dt><dd>Runs SQL on the data in S3: the pipeline's data-quality check, analysts' ad-hoc queries and QuickSight's queries.</dd>
+              <dt>Why</dt><dd>Serverless and paid per data scanned. With Parquet and partitions, a query reads only the columns and months it needs.</dd>
+              <dt>Set to</dt><dd>The workgroup forces results into <code>s3://…/athena-results/</code>.</dd></dl>
+        </article>
+      </div>
+    </div>
+
+    <div class="layer">
+      <p class="layer-name">Orchestrate<small>Running the batch steps in order, on time</small></p>
+      <div class="svc-list">
+        <article class="svc">
+          <div><div class="svc-name">AWS Step Functions</div><div class="svc-res">sales-data-pipeline</div><div class="svc-used"><span class="tag b"><span class="dot"></span>Batch</span></div></div>
+          <dl><dt>Does</dt><dd>Runs the batch steps in order (Glue job, crawler, Athena check, SNS notification) with retries and error handling.</dd>
+              <dt>Why</dt><dd>A visual, serverless workflow with built-in integrations for Glue, Athena and SNS. Every run is recorded step by step, and there's no Airflow environment to keep running.</dd>
+              <dt>Set to</dt><dd>Standard workflow. The Glue step waits for completion with <code>.sync</code> and the crawler is checked every 30 s.</dd></dl>
+        </article>
+        <article class="svc">
+          <div><div class="svc-name">Amazon EventBridge Scheduler</div><div class="svc-res">data-engg-demo-daily-batch</div><div class="svc-used"><span class="tag b"><span class="dot"></span>Batch</span></div></div>
+          <dl><dt>Does</dt><dd>Starts the batch pipeline every day at 01:00 UTC.</dd>
+              <dt>Why</dt><dd>Serverless cron with built-in retries, so no server is needed just to run a schedule.</dd>
+              <dt>Set to</dt><dd>Disabled after deploy, so the demo only runs when you start it.</dd></dl>
+        </article>
+      </div>
+    </div>
+
+    <div class="layer">
+      <p class="layer-name">Visualise<small>Answers for people who don't write SQL</small></p>
+      <div class="svc-list">
+        <article class="svc">
+          <div><div class="svc-name">Amazon QuickSight</div><div class="svc-res">datasets sales · orders_stream</div><div class="svc-used"><span class="tag n"><span class="dot"></span>Serve</span></div></div>
+          <dl><dt>Does</dt><dd>Dashboards for finance and operations: daily sales trends from the batch table and a live orders view from the stream table.</dd>
+              <dt>Why</dt><dd>Serverless BI that connects straight to Athena, with the SPICE in-memory engine for fast dashboards and pricing per user.</dd>
+              <dt>Set to</dt><dd><code>sales</code> imported into SPICE and refreshed daily. <code>orders_stream</code> uses Direct Query, so it always shows the latest data.</dd></dl>
+        </article>
+      </div>
+    </div>
+
+    <div class="layer">
+      <p class="layer-name">Operate &amp; secure<small>Alerts, monitoring, access, deployment</small></p>
+      <div class="svc-list">
+        <article class="svc">
+          <div><div class="svc-name">Amazon SNS</div><div class="svc-res">data-engg-demo-pipeline-alerts</div><div class="svc-used"><span class="tag b"><span class="dot"></span>Batch</span><span class="tag s"><span class="dot"></span>Stream</span></div></div>
+          <dl><dt>Does</dt><dd>Sends emails when the batch pipeline succeeds or fails, and when a high-value order arrives.</dd>
+              <dt>Why</dt><dd>One topic can deliver to email, SMS, chat tools or other systems without changing the pipeline.</dd>
+              <dt>Set to</dt><dd>The high-value threshold is 2,500, set as a stack parameter.</dd></dl>
+        </article>
+        <article class="svc">
+          <div><div class="svc-name">Amazon CloudWatch</div><div class="svc-res">namespace DataEnggDemo/Orders</div><div class="svc-used"><span class="tag n"><span class="dot"></span>All</span></div></div>
+          <dl><dt>Does</dt><dd>Collects logs from Glue and Lambda, the custom metrics <code>ValidOrders</code>, <code>RejectedOrders</code> and <code>Revenue</code>, and Step Functions run metrics.</dd>
+              <dt>Why</dt><dd>One place to monitor every service and set alarms.</dd>
+              <dt>Set to</dt><dd>Lambda logs are kept 7 days. Metrics are written as structured log lines (Embedded Metric Format), so no extra API calls are needed.</dd></dl>
+        </article>
+        <article class="svc">
+          <div><div class="svc-name">AWS IAM</div><div class="svc-res">5 service roles + IAM user data-engg-admin</div><div class="svc-used"><span class="tag n"><span class="dot"></span>All</span></div></div>
+          <dl><dt>Does</dt><dd>Gives each service only the permissions it needs. For example, the Firehose role can write only under <code>stream/</code>.</dd>
+              <dt>Why</dt><dd>Least privilege limits the damage from a mistake or a leaked key. People sign in as IAM users (or through Identity Center), never as root.</dd>
+              <dt>Set to</dt><dd>Separate roles for Glue, Step Functions, Scheduler, Firehose and the Lambda.</dd></dl>
+        </article>
+        <article class="svc">
+          <div><div class="svc-name">AWS CloudFormation</div><div class="svc-res">stack data-engg-demo</div><div class="svc-used"><span class="tag n"><span class="dot"></span>All</span></div></div>
+          <dl><dt>Does</dt><dd>Creates all 19 resources from one template and deletes them in one step.</dd>
+              <dt>Why</dt><dd>Infrastructure as code: repeatable, reviewable in Git, and the same template can deploy dev, test and prod.</dd>
+              <dt>Set to</dt><dd>Deployed by <code>scripts/deploy.sh</code>, which packages the Lambda code and state machine definition first.</dd></dl>
+        </article>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- =============================== DATA LAKE =============================== -->
+<section id="data">
+  <div class="sec-head">
+    <p class="eyebrow">Data lake and data model</p>
+    <h2>Where the data lives and what cleaning does to it</h2>
+    <p class="lede">One S3 bucket, split into zones. Data only moves forward: raw is never changed, curated is rebuilt from raw, and the stream zone only gets new files appended.</p>
+  </div>
+
+  <div class="cols">
+    <div class="stack" style="gap:12px">
+      <h3>Bucket layout</h3>
+<pre class="tree" aria-label="S3 bucket layout">s3://data-engg-demo-&lt;account-id&gt;/
+├── <span class="zb">raw/</span>sales/sales.csv            <span class="c"># export, exactly as received</span>
+├── <span class="zb">curated/</span>sales/
+│   └── order_year=2025/order_month=1/ … 12/
+│       └── part-*.snappy.parquet       <span class="c"># Glue output</span>
+├── <span class="zs">stream/</span>orders/dt=2026-11-14/
+│   └── …-orders-to-s3-1-….gz          <span class="c"># Firehose output</span>
+├── <span class="zs">stream/</span>errors/                   <span class="c"># failed deliveries</span>
+├── athena-results/                    <span class="c"># query results</span>
+└── glue-temp/
+
+s3://data-engg-demo-artifacts-&lt;account-id&gt;/
+└── glue script, Lambda zip, state machine definition</pre>
+      <p class="note">Folder names like <code>order_year=2025</code> are partitions. A query that filters on them reads only the matching folders, which makes it faster and cheaper.</p>
+    </div>
+    <div class="stack" style="gap:12px">
+      <h3>What the Glue job does to real rows from the sample</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Order</th><th>Problem in raw CSV</th><th>Result</th></tr></thead>
+          <tbody>
+            <tr><td><code>ORD-100152</code></td><td>region is <code>"  south "</code></td><td class="t-ok">Kept as South</td></tr>
+            <tr><td><code>ORD-103490</code></td><td>region is blank</td><td class="t-bad">Rejected</td></tr>
+            <tr><td><code>ORD-101010</code></td><td>quantity is <code>-1</code></td><td class="t-bad">Rejected</td></tr>
+            <tr><td><code>ORD-104991</code></td><td>order_date is blank</td><td class="t-bad">Rejected</td></tr>
+            <tr><td><code>ORD-100018</code></td><td>appears twice</td><td class="t-ok">One copy kept</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="flowline" aria-label="Row counts"><b>5,050</b> raw rows <span aria-hidden="true">→</span> <b>4,920</b> clean rows <span aria-hidden="true">·</span> <b>130</b> rejected</div>
+    </div>
+  </div>
+
+  <div class="cols" style="margin-top:28px">
+    <div class="code"><div class="code-title">glue/sales_etl.py (excerpt)</div><pre><code data-lang="python">clean = (
+    raw.withColumn("region", F.initcap(F.trim("region")))   # "  south " -&gt; "South"
+    .withColumn("quantity", F.col("quantity").cast("int"))
+    .withColumn("unit_price", F.col("unit_price").cast("decimal(10,2)"))
+    .filter(F.col("order_id").isNotNull() &amp; F.col("order_date").isNotNull())
+    .filter(F.col("region").isNotNull() &amp; (F.col("region") != ""))
+    .filter(F.col("quantity") &gt; 0)
+    .dropDuplicates(["order_id"])
+    .withColumn("total_amount", (F.col("quantity") * F.col("unit_price")).cast("decimal(12,2)"))
+    .withColumn("order_year", F.year("order_date"))
+    .withColumn("order_month", F.month("order_date"))
+)
+clean.write.mode("overwrite").partitionBy("order_year", "order_month").parquet(CURATED_PATH)</code></pre></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Column</th><th><code>sales</code> (batch)</th><th><code>orders_stream</code></th></tr></thead>
+        <tbody>
+          <tr><td>order_id</td><td>string</td><td>string</td></tr>
+          <tr><td>order_date / event_ts</td><td>date</td><td>timestamp</td></tr>
+          <tr><td>customer_id, region, channel, category, product</td><td>string</td><td>string</td></tr>
+          <tr><td>quantity</td><td>int</td><td>int</td></tr>
+          <tr><td>unit_price</td><td>decimal(10,2)</td><td>double</td></tr>
+          <tr><td>total_amount</td><td>decimal(12,2)</td><td>double</td></tr>
+          <tr><td>is_high_value, latency_ms</td><td>n/a</td><td>boolean, bigint</td></tr>
+          <tr><td>Partitions</td><td>order_year, order_month</td><td>dt (yyyy-MM-dd)</td></tr>
+          <tr><td>Format</td><td>Parquet (columnar)</td><td>JSON lines, GZIP</td></tr>
+          <tr><td>Registered by</td><td>Glue crawler</td><td>CloudFormation + partition projection</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- =============================== BATCH / STEP FUNCTIONS =============================== -->
+<section id="batch">
+  <div class="sec-head">
+    <p class="eyebrow">Batch pipeline · AWS Step Functions</p>
+    <h2>The state machine that runs the daily load</h2>
+    <p class="lede">Step Functions runs a workflow defined as a state machine in JSON (Amazon States Language). Each box is a state. Step Functions moves from one state to the next, passes a JSON document along, retries what can be retried, and records every step. Replay a run below to see it move.</p>
+  </div>
+
+  <div class="panel">
+    <div class="sf">
+      <div class="sf-diagram">
+        <svg class="sf-svg" viewBox="0 0 560 730" role="img" aria-label="State machine sales-data-pipeline. Run Glue ETL Job, Start Crawler, then a loop of Wait For Crawler, Get Crawler Status and Crawler Finished until the crawler is ready, then Validate Data With Athena, Get Validation Result, Has Data, Notify Success and Pipeline Succeeded. Any task error is caught and goes to Notify Failure and Pipeline Failed.">
+          <defs>
+            <marker id="sf-ah" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah ink"/></marker>
+            <marker id="sf-ah-bad" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah bad"/></marker>
+          </defs>
+          <circle cx="180" cy="20" r="7" class="sf-start"/>
+          <path class="sf-edge" d="M180,27 V51" marker-end="url(#sf-ah)"/>
+
+          <g class="st" data-s="n1"><rect x="60" y="52" width="240" height="38" rx="6"/><text x="72" y="76" class="st-name">Run Glue ETL Job</text><text x="290" y="76" class="st-type">Task · .sync</text></g>
+          <path class="sf-edge" d="M180,90 V121" marker-end="url(#sf-ah)"/>
+          <g class="st" data-s="n2"><rect x="60" y="122" width="240" height="38" rx="6"/><text x="72" y="146" class="st-name">Start Crawler</text><text x="290" y="146" class="st-type">Task</text></g>
+          <path class="sf-edge" d="M180,160 V191" marker-end="url(#sf-ah)"/>
+          <g class="st" data-s="n3"><rect x="60" y="192" width="240" height="38" rx="6"/><text x="72" y="216" class="st-name">Wait For Crawler</text><text x="290" y="216" class="st-type">Wait · 30 s</text></g>
+          <path class="sf-edge" d="M180,230 V261" marker-end="url(#sf-ah)"/>
+          <g class="st" data-s="n4"><rect x="60" y="262" width="240" height="38" rx="6"/><text x="72" y="286" class="st-name">Get Crawler Status</text><text x="290" y="286" class="st-type">Task</text></g>
+          <path class="sf-edge" d="M180,300 V331" marker-end="url(#sf-ah)"/>
+          <g class="st" data-s="n5"><rect x="60" y="332" width="240" height="38" rx="19"/><text x="72" y="356" class="st-name">Crawler Finished?</text><text x="290" y="356" class="st-type">Choice</text></g>
+          <path class="sf-edge" d="M180,370 V401" marker-end="url(#sf-ah)"/><text x="188" y="390" class="sf-lbl">READY + SUCCEEDED</text>
+          <g class="st" data-s="n6"><rect x="60" y="402" width="240" height="38" rx="6"/><text x="72" y="426" class="st-name">Validate Data With Athena</text><text x="290" y="426" class="st-type">Task</text></g>
+          <path class="sf-edge" d="M180,440 V471" marker-end="url(#sf-ah)"/>
+          <g class="st" data-s="n7"><rect x="60" y="472" width="240" height="38" rx="6"/><text x="72" y="496" class="st-name">Get Validation Result</text><text x="290" y="496" class="st-type">Task</text></g>
+          <path class="sf-edge" d="M180,510 V541" marker-end="url(#sf-ah)"/>
+          <g class="st" data-s="n8"><rect x="60" y="542" width="240" height="38" rx="19"/><text x="72" y="566" class="st-name">Has Data?</text><text x="290" y="566" class="st-type">Choice</text></g>
+          <path class="sf-edge" d="M180,580 V611" marker-end="url(#sf-ah)"/><text x="188" y="600" class="sf-lbl">rowCount &gt; 0</text>
+          <g class="st" data-s="n9"><rect x="60" y="612" width="240" height="38" rx="6"/><text x="72" y="636" class="st-name">Notify Success</text><text x="290" y="636" class="st-type">Task · SNS</text></g>
+          <path class="sf-edge" d="M180,650 V681" marker-end="url(#sf-ah)"/>
+          <g class="st" data-s="n10"><rect x="60" y="682" width="240" height="38" rx="19"/><text x="72" y="706" class="st-name">Pipeline Succeeded</text><text x="290" y="706" class="st-type">Succeed</text></g>
+
+          <!-- polling loop -->
+          <path class="sf-edge" d="M60,351 H32 V211 H59" marker-end="url(#sf-ah)"/>
+          <text class="sf-lbl" text-anchor="middle" transform="translate(22 281) rotate(-90)">not READY yet</text>
+
+          <!-- failure column -->
+          <path class="sf-edge" d="M300,351 H359" marker-end="url(#sf-ah)"/><text x="340" y="344" class="sf-lbl" text-anchor="middle">else</text>
+          <path class="sf-edge" d="M300,561 H359" marker-end="url(#sf-ah)"/><text x="340" y="554" class="sf-lbl" text-anchor="middle">else</text>
+          <g class="st pass" data-s="f1"><rect x="360" y="332" width="180" height="38" rx="6"/><text x="372" y="356" class="st-name">Crawler Failed</text><text x="530" y="356" class="st-type">Pass</text></g>
+          <g class="st pass" data-s="f2"><rect x="360" y="542" width="180" height="38" rx="6"/><text x="372" y="566" class="st-name">No Data Found</text><text x="530" y="566" class="st-type">Pass</text></g>
+          <g class="st" data-s="f3"><rect x="360" y="612" width="180" height="38" rx="6"/><text x="372" y="636" class="st-name">Notify Failure</text><text x="530" y="636" class="st-type">Task · SNS</text></g>
+          <g class="st" data-s="f4"><rect x="360" y="682" width="180" height="38" rx="19"/><text x="372" y="706" class="st-name">Pipeline Failed</text><text x="530" y="706" class="st-type">Fail</text></g>
+          <path class="sf-edge" d="M540,351 H552 V631 H541" marker-end="url(#sf-ah)"/>
+          <path class="sf-edge" d="M450,580 V611" marker-end="url(#sf-ah)"/>
+          <path class="sf-edge" d="M450,650 V681" marker-end="url(#sf-ah)"/>
+          <path class="sf-catch" data-s="bus" d="M300,71 H320 M300,141 H320 M300,281 H320 M300,421 H320 M300,491 H320 M320,71 V631 H359" marker-end="url(#sf-ah-bad)"/>
+
+          <!-- annotations -->
+          <text x="362" y="66" class="sf-note h">Retry</text>
+          <text x="362" y="82" class="sf-note">Glue job is retried once,</text>
+          <text x="362" y="97" class="sf-note">30 s after a failure</text>
+          <text x="362" y="140" class="sf-note h">Catch (red dashed line)</text>
+          <text x="362" y="156" class="sf-note">Any Task error goes to</text>
+          <text x="362" y="171" class="sf-note">Notify Failure</text>
+          <text x="362" y="214" class="sf-note h">Polling loop</text>
+          <text x="362" y="230" class="sf-note">Wait → Get Status → Choice</text>
+          <text x="362" y="245" class="sf-note">repeats until the crawler</text>
+          <text x="362" y="260" class="sf-note">is READY</text>
+        </svg>
+      </div>
+      <div class="sf-side">
+        <div class="sf-controls">
+          <button class="btn" type="button" id="sf-run-ok">Replay a successful run</button>
+          <button class="btn ghost" type="button" id="sf-run-bad">Simulate a Glue failure</button>
+        </div>
+        <div class="sf-status" id="sf-status" aria-live="polite">Last run: <span class="pill ok">SUCCEEDED</span> · 4 min 3 s · 13 states entered</div>
+        <ol class="log" id="sf-log" aria-label="Execution event history"></ol>
+        <p class="note" style="padding:0 16px 14px;margin:0">The successful run replays the real test run of 14 Nov 2026, using the timestamps from its execution history. The failure run is simulated. In the Step Functions console the same history is under <b>Executions</b>.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="cols" style="margin-top:28px">
+    <div class="stack" style="gap:12px">
+      <h3>Concepts this workflow uses</h3>
+      <dl class="concepts">
+        <div><dt>Task state</dt><dd>Calls an AWS service. Here that's Glue, Athena and SNS through optimised integrations, plus the Glue crawler through the generic AWS SDK integration.</dd></div>
+        <div><dt><code>.sync</code> integration</dt><dd><code>glue:startJobRun.sync</code> starts the job and waits until it finishes, so you don't write polling code for it.</dd></div>
+        <div><dt>Wait + Choice loop</dt><dd>The crawler has no <code>.sync</code> option, so the workflow waits 30 s, checks the status, and loops until it is READY.</dd></div>
+        <div><dt>Retry and Catch</dt><dd>Retry re-runs a failed state after a delay. Catch sends any remaining error to a recovery path, here an SNS alert.</dd></div>
+        <div><dt>ResultPath</dt><dd>Decides where each state's output is stored in the JSON document, for example <code>$.glueJob</code> or <code>$.validation</code>, so later states can read it.</dd></div>
+        <div><dt>Intrinsic functions</dt><dd><code>States.Format</code> builds the email text and <code>States.StringToJson</code> turns Athena's text result into a number.</dd></div>
+      </dl>
+    </div>
+    <div class="stack" style="gap:12px">
+      <h3>One state, as written in the definition</h3>
+      <div class="code"><div class="code-title">stepfunctions/sales_pipeline.asl.json</div><pre><code data-lang="json">"Run Glue ETL Job": {
+  "Type": "Task",
+  "Resource": "arn:aws:states:::glue:startJobRun.sync",
+  "Parameters": { "JobName": "${GlueJobName}" },
+  "ResultPath": "$.glueJob",
+  "Retry": [
+    { "ErrorEquals": ["States.TaskFailed"],
+      "IntervalSeconds": 30, "MaxAttempts": 1, "BackoffRate": 2 }
+  ],
+  "Catch": [
+    { "ErrorEquals": ["States.ALL"],
+      "ResultPath": "$.error", "Next": "Notify Failure" }
+  ],
+  "Next": "Start Crawler"
+}</code></pre></div>
+      <p class="note"><code>${GlueJobName}</code> is filled in by CloudFormation (DefinitionSubstitutions), so the same definition works in any account.</p>
+      <p class="note"><b>Seen in testing:</b> the Athena check ran in 0.9 s, but its <code>.sync</code> state reported success about 65 s later, because Step Functions checks the query's status at intervals. That doesn't matter for a daily job. For short queries where it does, use a Wait + <code>GetQueryExecution</code> loop like the crawler's.</p>
+      <p class="note"><b>Standard or Express?</b> This uses a Standard workflow: runs can last up to a year, each step runs exactly once, and history is kept for 90 days. Express workflows suit high-volume, short (≤ 5 min) event processing.</p>
+    </div>
+  </div>
+</section>
+
+<!-- =============================== STREAMING =============================== -->
+<section id="streaming">
+  <div class="sec-head">
+    <p class="eyebrow">Streaming pipeline · Kinesis → Lambda → Firehose</p>
+    <h2>Following one live order from click to query</h2>
+    <p class="lede">The producer script stands in for the website and store tills. It sends a few orders per second (455 in 2 minutes in the test run), and about 1 in 25 is deliberately broken. Here is what happens to a single order, followed by a live simulation that applies the same rules as the Lambda.</p>
+  </div>
+
+  <div class="lifecycle">
+    <div>
+      <div class="lc-step"><span>1</span>Producer → Kinesis</div>
+      <div class="code"><div class="code-title">event as sent (PutRecords, key = customer_id)</div><pre><code data-lang="json">{
+  "order_id": "WEB-3F9A1C07B2",
+  "event_time": "2026-11-14T10:15:03.412Z",
+  "customer_id": "C0412",
+  "region": "South",
+  "channel": "Online",
+  "category": "Electronics",
+  "product": "Laptop",
+  "quantity": 2,
+  "unit_price": 1312.4
+}</code></pre></div>
+      <p class="note">The partition key decides the shard, so all of one customer's events stay in order.</p>
+    </div>
+    <div>
+      <div class="lc-step"><span>2</span>Lambda validates + enriches</div>
+      <div class="code"><div class="code-title">line sent to Firehose</div><pre><code data-lang="json">{
+  "order_id": "WEB-3F9A1C07B2",
+  "event_ts": "2026-11-14 10:15:03",
+  "customer_id": "C0412",
+  "region": "South",
+  "channel": "Online",
+  "category": "Electronics",
+  "product": "Laptop",
+  "quantity": 2,
+  "unit_price": 1312.4,
+  "total_amount": 2624.8,
+  "is_high_value": true,
+  "latency_ms": 3412
+}</code></pre></div>
+      <p class="note">2,624.80 ≥ 2,500, so an SNS alert also goes out straight away. In the test run, latency from event to Lambda averaged 3.8 s, mostly the 5 s batching window.</p>
+    </div>
+    <div>
+      <div class="lc-step"><span>3</span>Firehose → S3 → Athena</div>
+      <div class="code"><div class="code-title">about 60 s later the file lands in S3</div><pre><code data-lang="text">s3://data-engg-demo-&lt;account-id&gt;/stream/orders/
+  dt=2026-11-14/
+    data-engg-demo-orders-to-s3-1-2026-11-14-10-15-58-&lt;uuid&gt;.gz</code></pre></div>
+      <div class="code"><div class="code-title">and can be queried right away</div><pre><code data-lang="sql">SELECT date_trunc('minute', event_ts) AS minute,
+       COUNT(*)                         AS orders,
+       ROUND(SUM(total_amount), 2)      AS revenue
+FROM   sales_db.orders_stream
+WHERE  dt = CAST(current_date AS varchar)  -- today's folder only
+GROUP  BY 1
+ORDER  BY 1 DESC;</code></pre></div>
+    </div>
+  </div>
+
+  <div class="panel" style="margin-top:28px">
+    <div class="panel-tools">
+      <div style="display:flex;flex-wrap:wrap;gap:8px">
+        <button class="btn" type="button" id="st-toggle">Pause</button>
+        <button class="btn ghost" type="button" id="st-bad">Send a broken event</button>
+        <button class="btn ghost" type="button" id="st-big">Send a 2-laptop order</button>
+      </div>
+      <span class="note">Simulation in your browser. Same rules as <code>streaming/processor/app.py</code>. Firehose's 60 s buffer is shown 5× faster.</span>
+    </div>
+    <div class="sim-grid">
+      <div>
+        <h4>Events read from orders-stream</h4>
+        <ol class="feed" id="st-feed" aria-live="off"></ol>
+      </div>
+      <div>
+        <h4>Lambda totals</h4>
+        <dl class="stats">
+          <div><dt>Events read</dt><dd id="st-read">0</dd></div>
+          <div><dt>Valid → Firehose</dt><dd id="st-valid">0</dd></div>
+          <div><dt>Rejected</dt><dd id="st-rej">0</dd></div>
+          <div><dt>Revenue</dt><dd id="st-rev">0</dd></div>
+          <div><dt>SNS alerts</dt><dd id="st-alerts">0</dd></div>
+        </dl>
+        <p class="note" style="margin:12px 0 0">These are the numbers the Lambda writes as CloudWatch metrics in <code>DataEnggDemo/Orders</code>.</p>
+      </div>
+      <div>
+        <h4>Firehose buffer</h4>
+        <div class="buffer" aria-hidden="true"><i id="st-buf"></i></div>
+        <div class="note" id="st-buf-txt">0 records waiting</div>
+        <h4 style="margin-top:18px">Files written to S3</h4>
+        <ul class="files" id="st-files"></ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="cols" style="margin-top:28px">
+    <div class="code"><div class="code-title">streaming/processor/app.py (validation rules)</div><pre><code data-lang="python">def transform(order, processed_at):
+    missing = [f for f in REQUIRED_FIELDS if order.get(f) in (None, "")]
+    if missing:
+        raise ValueError(f"missing fields: {', '.join(missing)}")
+
+    quantity, unit_price = int(order["quantity"]), float(order["unit_price"])
+    if quantity &lt;= 0 or unit_price &lt;= 0:
+        raise ValueError("quantity and unit_price must be positive")
+
+    total_amount = round(quantity * unit_price, 2)
+    return {
+        ...,
+        "region": order["region"].strip().title(),
+        "total_amount": total_amount,
+        "is_high_value": total_amount &gt;= HIGH_VALUE_THRESHOLD,
+    }</code></pre></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Setting</th><th>Value</th><th>Why it matters</th></tr></thead>
+        <tbody>
+          <tr><td>Kinesis shards</td><td>1</td><td>Each shard takes 1 MB/s or 1,000 records/s. Add shards to scale.</td></tr>
+          <tr><td>Lambda batch</td><td>100 records / 5 s</td><td>Fewer, larger invocations. Latency stays at seconds.</td></tr>
+          <tr><td>Starting position</td><td>TRIM_HORIZON</td><td>Reads from the oldest stored event. The first test used LATEST and skipped the 20 events sent before the trigger started polling.</td></tr>
+          <tr><td>On error</td><td>3 retries, split batch</td><td>One bad record can't block the shard forever.</td></tr>
+          <tr><td>Firehose buffer</td><td>60 s or 5 MB</td><td>Bigger files, so Athena reads fewer objects.</td></tr>
+          <tr><td>Delivery</td><td>at least once</td><td>Retries can repeat an event, so deduplicate on <code>order_id</code> when exact counts matter.</td></tr>
+          <tr><td>Table partitions</td><td>projected <code>dt</code></td><td>New day folders are queryable with no crawler run.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- =============================== QUICKSIGHT =============================== -->
+<section id="quicksight">
+  <div class="sec-head">
+    <p class="eyebrow">Amazon QuickSight</p>
+    <h2>From Athena tables to a dashboard people use</h2>
+    <p class="lede">QuickSight builds in four layers. A <b>data source</b> is the connection to Athena. A <b>dataset</b> is a table you can prepare, join and add fields to. An <b>analysis</b> is where you build visuals. A <b>dashboard</b> is the read-only, published version you share.</p>
+  </div>
+
+  <div class="panel">
+    <div class="dash">
+      <div class="dash-head">
+        <p class="dash-title">Sales overview · 2025</p>
+        <span class="note">Preview built from <code>data/sales.csv</code> using the Glue job's cleaning rules. This is what the dataset <code>sales</code> will show.</span>
+      </div>
+      <div class="kpis">
+        <div class="kpi"><div class="l">Revenue</div><div class="v">$1.65M</div><div class="d">$1,647,026.89 total</div></div>
+        <div class="kpi"><div class="l">Orders</div><div class="v">4,920</div><div class="d">from 799 customers</div></div>
+        <div class="kpi"><div class="l">Average order value</div><div class="v">$334.76</div><div class="d">revenue ÷ orders</div></div>
+        <div class="kpi"><div class="l">Online share of revenue</div><div class="v">58.8%</div><div class="d">Store 41.2%</div></div>
+      </div>
+      <div class="dash-grid">
+        <figure class="chart wide">
+          <h3>Revenue by month</h3>
+          <p class="sub">Peaks in November and December. Hover or focus a column for the exact value.</p>
+          <div id="chart-monthly"></div>
+        </figure>
+        <figure class="chart">
+          <h3>Revenue by region</h3>
+          <p class="sub">South and North make up 56%.</p>
+          <div class="bars" id="chart-region"></div>
+        </figure>
+        <figure class="chart">
+          <h3>Revenue by category</h3>
+          <p class="sub">Electronics is 44% of revenue.</p>
+          <div class="bars" id="chart-category"></div>
+        </figure>
+        <figure class="chart wide">
+          <h3>Top 5 products by revenue</h3>
+          <div class="table-wrap" style="margin-top:8px">
+            <table>
+              <thead><tr><th>#</th><th>Product</th><th class="num">Units</th><th class="num">Revenue</th></tr></thead>
+              <tbody>
+                <tr><td>1</td><td>Laptop</td><td class="num">357</td><td class="num">$369,992.71</td></tr>
+                <tr><td>2</td><td>Smartphone</td><td class="num">362</td><td class="num">$196,523.55</td></tr>
+                <tr><td>3</td><td>Desk</td><td class="num">530</td><td class="num">$192,295.83</td></tr>
+                <tr><td>4</td><td>Bicycle</td><td class="num">309</td><td class="num">$181,757.57</td></tr>
+                <tr><td>5</td><td>Office Chair</td><td class="num">794</td><td class="num">$166,106.15</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </figure>
+      </div>
+      <details class="data">
+        <summary>Show the chart data as a table</summary>
+        <div class="table-wrap"><table id="data-table"></table></div>
+      </details>
+    </div>
+  </div>
+
+  <div class="cols" style="margin-top:28px">
+    <div class="stack" style="gap:12px">
+      <h3>Build it</h3>
+      <ol class="qs-steps">
+        <li><div><b>Give QuickSight access.</b> In QuickSight, open the profile menu → <b>Manage QuickSight</b> → <b>Security &amp; permissions</b> → <b>Manage</b> access to AWS services. Tick <b>Amazon Athena</b> and <b>Amazon S3</b>. Under S3, select <code>data-engg-demo-&lt;account-id&gt;</code> and tick <b>Write permission for Athena Workgroup</b>. Save.</div></li>
+        <li><div><b>Create the data source.</b> <b>Datasets → New dataset → Athena</b>. Name it <code>sales-athena</code> and choose workgroup <code>data-engg-demo-wg</code>.</div></li>
+        <li><div><b>Batch dataset.</b> Database <code>sales_db</code>, table <code>sales</code> → <b>Import to SPICE</b> → <b>Visualize</b>.</div></li>
+        <li><div><b>Add visuals.</b> KPI: Sum of <code>total_amount</code>. KPI: Count distinct <code>order_id</code>. Vertical bar: <code>order_date</code> (by month) vs revenue. Horizontal bars: revenue by <code>region</code> and by <code>category</code>. Table: top products.</div></li>
+        <li><div><b>Live dataset.</b> Add <code>orders_stream</code> with <b>Directly query your data</b>. Add a line chart of order count by <code>event_ts</code> (minute) and a table filtered to <code>is_high_value = true</code>.</div></li>
+        <li><div><b>Publish and schedule.</b> <b>Share → Publish dashboard</b> as "Sales overview". On the <code>sales</code> dataset, add a daily SPICE refresh at 02:00 UTC, an hour after the batch run.</div></li>
+      </ol>
+      <p class="note">Menu names can differ slightly between QuickSight console versions.</p>
+    </div>
+    <div class="stack" style="gap:12px">
+      <h3>SPICE or Direct Query?</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th></th><th>SPICE (import)</th><th>Direct Query</th></tr></thead>
+          <tbody>
+            <tr><td>Where data lives</td><td>Copied into QuickSight's in-memory engine</td><td>Stays in S3, queried through Athena each time</td></tr>
+            <tr><td>Speed</td><td>Very fast, even for many viewers</td><td>As fast as the Athena query</td></tr>
+            <tr><td>Freshness</td><td>As of the last refresh</td><td>Always current</td></tr>
+            <tr><td>Athena cost</td><td>Only on refresh</td><td>On every visual load</td></tr>
+            <tr><td>Used here for</td><td><code>sales</code>: changes once a day</td><td><code>orders_stream</code>: changes every minute</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note">Production option: add a last state to the Step Functions workflow that calls QuickSight <code>CreateIngestion</code>. SPICE then refreshes the moment the data is validated, instead of at a fixed time.</p>
+    </div>
+  </div>
+</section>
+
+<!-- =============================== TEST RESULTS =============================== -->
+<section id="tested">
+  <div class="sec-head">
+    <p class="eyebrow">Verified on AWS · 14 Nov 2026 · us-east-1</p>
+    <h2>Test run results</h2>
+    <p class="lede">The stack was deployed and both pipelines were run. Every figure below was read back from AWS (Step Functions history, CloudWatch logs and metrics, S3, Athena), not estimated.</p>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Check</th><th>Expected</th><th>Observed</th><th>Result</th></tr></thead>
+      <tbody>
+        <tr><td><b>CloudFormation deploy</b></td><td>19 resources</td><td>19 × CREATE_COMPLETE</td><td><span class="pill ok">PASS</span></td></tr>
+        <tr><td><span class="tag b"><span class="dot"></span>Batch</span> Step Functions run</td><td>SUCCEEDED</td><td>SUCCEEDED in 4 min 3 s, 13 states entered</td><td><span class="pill ok">PASS</span></td></tr>
+        <tr><td><span class="tag b"><span class="dot"></span>Batch</span> Glue ETL job</td><td>5,050 in, 130 rejected</td><td><code>Raw rows: 5050 | Clean rows: 4920 | Rejected: 130</code> · 100 s · 201 DPU-seconds (≈ $0.025)</td><td><span class="pill ok">PASS</span></td></tr>
+        <tr><td><span class="tag b"><span class="dot"></span>Batch</span> Crawler polling loop</td><td>Loops until READY</td><td>Looped twice, READY 61 s after starting</td><td><span class="pill ok">PASS</span></td></tr>
+        <tr><td><span class="tag b"><span class="dot"></span>Batch</span> Athena quality check</td><td>4,920 rows</td><td>4,920 rows · revenue 1,647,026.89 · 23 KB scanned · 0.9 s</td><td><span class="pill ok">PASS</span></td></tr>
+        <tr><td><span class="tag b"><span class="dot"></span>Batch</span> Success notification</td><td>SNS message</td><td>Published by Notify Success</td><td><span class="pill ok">PASS</span></td></tr>
+        <tr><td><span class="tag s"><span class="dot"></span>Stream</span> Producer → Kinesis</td><td>Every event stored</td><td>455 sent · 455 IncomingRecords</td><td><span class="pill ok">PASS</span></td></tr>
+        <tr><td><span class="tag s"><span class="dot"></span>Stream</span> Lambda reads every event</td><td>455 processed</td><td>First run: 435 (first 20 skipped). After the fix below: 455.</td><td><span class="pill run">FIXED</span></td></tr>
+        <tr><td><span class="tag s"><span class="dot"></span>Stream</span> Invalid events rejected</td><td>About 4%, each with a reason</td><td>16 of 455 (3.5%): 10 bad quantity or price, 6 missing region</td><td><span class="pill ok">PASS</span></td></tr>
+        <tr><td><span class="tag s"><span class="dot"></span>Stream</span> Lambda errors and timeouts</td><td>0</td><td>0</td><td><span class="pill ok">PASS</span></td></tr>
+        <tr><td><span class="tag s"><span class="dot"></span>Stream</span> Event → Lambda latency</td><td>Seconds</td><td>3.8 s average</td><td><span class="pill ok">PASS</span></td></tr>
+        <tr><td><span class="tag s"><span class="dot"></span>Stream</span> Firehose → S3</td><td>GZIP files under <code>dt=2026-11-14/</code></td><td>Files delivered, e.g. one 12.9 KB file holding 439 orders</td><td><span class="pill ok">PASS</span></td></tr>
+        <tr><td><span class="tag s"><span class="dot"></span>Stream</span> Athena <code>orders_stream</code></td><td>All valid orders, no duplicates</td><td>439 rows · 439 unique · revenue 172,073.96, equal to the Lambda's own total</td><td><span class="pill ok">PASS</span></td></tr>
+        <tr><td><span class="tag s"><span class="dot"></span>Stream</span> High-value alerts</td><td>1 SNS message per order ≥ 2,500</td><td>3 orders flagged · 3 messages published</td><td><span class="pill ok">PASS</span></td></tr>
+        <tr><td><span class="tag s"><span class="dot"></span>Stream</span> Custom metrics</td><td>3 metrics</td><td>ValidOrders, RejectedOrders, Revenue in <code>DataEnggDemo/Orders</code></td><td><span class="pill ok">PASS</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="cols" style="margin-top:24px">
+    <div class="stack" style="gap:10px">
+      <h3>Issues found and fixed</h3>
+      <ol class="prose" style="margin:0;padding-left:20px;display:grid;gap:8px;color:var(--ink-2)">
+        <li><b style="color:var(--ink)">The stream trigger skipped the first 20 events.</b> It started at <code>LATEST</code>, so events sent before it began polling were never read. It now uses <code>TRIM_HORIZON</code>. Changing this on a running stack needs two deploys, one to remove the trigger and one to add it back, because Lambda allows only one trigger per stream and function and CloudFormation creates the new one before deleting the old.</li>
+        <li><b style="color:var(--ink)">The Athena step reported success about 65 s after the query finished.</b> This is how the <code>.sync</code> integration checks status. It's left as is for a daily job.</li>
+        <li><b style="color:var(--ink)">Git Bash on Windows rewrites arguments that start with <code>/</code></b>, such as the log group <code>/aws/lambda/…</code>. Set <code>MSYS_NO_PATHCONV=1</code>, as the scripts already do.</li>
+      </ol>
+    </div>
+    <div class="stack" style="gap:10px">
+      <h3>Not covered by this test</h3>
+      <ul class="prose" style="margin:0;padding-left:20px;display:grid;gap:8px;color:var(--ink-2)">
+        <li>The QuickSight dashboard, which is built by hand in the console (phase 7).</li>
+        <li>The daily EventBridge schedule, which is deployed but disabled.</li>
+        <li>Email delivery. SNS published every message, but no email address was subscribed yet (phase 4).</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- =============================== PRODUCTION =============================== -->
+<section id="production">
+  <div class="sec-head">
+    <p class="eyebrow">Enterprise readiness</p>
+    <h2>What this project already does, and what production adds</h2>
+    <p class="lede">The demo uses the same patterns a real data platform needs. This table shows what is already in place and what the next step would be for a production rollout.</p>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Area</th><th>In this project</th><th>Next step for production</th></tr></thead>
+      <tbody>
+        <tr><td><b>Security</b></td><td>One IAM role per service, scoped to the exact resources. S3 Block Public Access and default encryption. No root access keys.</td><td>Customer-managed KMS keys, Lake Formation column and row permissions, VPC endpoints, IAM Identity Center for people.</td></tr>
+        <tr><td><b>Reliability</b></td><td>Step Functions Retry and Catch. Lambda retries and batch splitting. Kinesis keeps 24 h of events for replay. Firehose error prefix.</td><td>SQS on-failure destination for poison events. CloudWatch alarms on Kinesis <code>IteratorAge</code> and Step Functions <code>ExecutionsFailed</code>.</td></tr>
+        <tr><td><b>Data quality</b></td><td>Glue rejects invalid rows. The Athena row count gates success. Lambda validates every event.</td><td>Glue Data Quality rules, a quarantine zone for rejected rows, a schema registry for event formats.</td></tr>
+        <tr><td><b>Scalability</b></td><td>Add Kinesis shards. Lambda scales per shard. Add Glue workers. Athena and QuickSight are serverless.</td><td>Kinesis on-demand mode, Apache Iceberg tables for upserts and compaction, Glue auto scaling.</td></tr>
+        <tr><td><b>Observability</b></td><td>CloudWatch logs for Glue and Lambda, custom metrics, Step Functions execution history, SNS alerts.</td><td>A CloudWatch dashboard, alarms routed to on-call, X-Ray tracing, cost anomaly detection.</td></tr>
+        <tr><td><b>Delivery</b></td><td>Everything is in one CloudFormation template, with scripted deploy and cleanup.</td><td>Git with pull-request reviews, CI/CD (CodePipeline or GitHub Actions) with cfn-lint and unit tests, separate dev/test/prod accounts.</td></tr>
+        <tr><td><b>Cost control</b></td><td>Pay-per-use services. Parquet and partitions cut Athena scans. 7-day log retention.</td><td>S3 lifecycle rules to move old raw data to Glacier, Glue Flex jobs for non-urgent loads, AWS Budgets alerts.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- =============================== COST =============================== -->
+<section id="cost">
+  <div class="sec-head">
+    <p class="eyebrow">Cost</p>
+    <h2>What the demo costs to run</h2>
+    <p class="lede">Almost everything is billed per use, so the demo costs cents. The one charge that runs by the hour is the Kinesis shard, which is why cleanup matters. QuickSight is a separate per-user subscription.</p>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Service</th><th>Billed by</th><th>Demo usage</th><th class="num">Estimate</th></tr></thead>
+      <tbody>
+        <tr><td>Kinesis Data Streams</td><td>$0.015 per shard-hour + PUT payload units</td><td>1 shard while the stack exists</td><td class="num">≈ $0.36 / day</td></tr>
+        <tr><td>Glue ETL job</td><td>$0.44 per DPU-hour, per second, 1-min minimum</td><td>2 DPU for about 2 min</td><td class="num">≈ $0.03 / run</td></tr>
+        <tr><td>Glue crawler</td><td>$0.44 per DPU-hour, 10-min minimum</td><td>1 crawl per run</td><td class="num">a few cents / run</td></tr>
+        <tr><td>Athena</td><td>$5 per TB scanned, 10 MB minimum per query</td><td>a handful of small queries</td><td class="num">&lt; $0.01</td></tr>
+        <tr><td>Lambda, Step Functions, SNS</td><td>requests and state transitions (free tiers apply)</td><td>a few thousand invocations, ~15 transitions per run</td><td class="num">≈ $0</td></tr>
+        <tr><td>Firehose, S3, CloudWatch</td><td>GB ingested, stored and logged</td><td>a few MB</td><td class="num">&lt; $0.05</td></tr>
+        <tr><td>QuickSight</td><td>per-user subscription</td><td>1 author</td><td class="num">see your plan</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="note" style="margin-top:10px">These are us-east-1 list prices at the time of writing. Check the AWS pricing pages before relying on them. A day of demos is well under $1 plus QuickSight. Running <code>scripts/cleanup.sh</code> stops every charge except QuickSight.</p>
+</section>
+
+<!-- =============================== STEPS =============================== -->
+<section id="steps">
+  <div class="sec-head">
+    <p class="eyebrow">Runbook</p>
+    <h2>Start-to-finish steps</h2>
+    <p class="lede">Follow these in order on Windows using Git Bash. Tick each phase as you finish it. Ticks are saved in this browser only.</p>
+  </div>
+  <div class="progress"><div class="track"><i id="pg-bar"></i></div><span id="pg-txt">0 of 10 phases done</span></div>
+
+  <ol class="phases">
+    <li class="phase" data-phase="1">
+      <div class="phase-no">01</div>
+      <div class="phase-body">
+        <div class="phase-head"><h3>Set up secure access to AWS</h3><span class="phase-meta">10 min · one time</span></div>
+        <ul>
+          <li>Sign in as root only to create an IAM user (<code>data-engg-admin</code>) with an access key for the CLI. Never create root access keys. Turn on MFA for root.</li>
+          <li>Install AWS CLI v2, then connect it with the IAM user's key:</li>
+        </ul>
+        <div class="code"><pre><code data-lang="bash">aws configure                 # paste key + secret, region us-east-1, output json
+aws sts get-caller-identity   # should show user/data-engg-admin</code></pre></div>
+        <label class="check"><input type="checkbox" id="ph-1"> Phase done</label>
+      </div>
+    </li>
+    <li class="phase" data-phase="2">
+      <div class="phase-no">02</div>
+      <div class="phase-body">
+        <div class="phase-head"><h3>Get the project and install tools</h3><span class="phase-meta">5 min</span></div>
+<pre class="tree">AWS_Data_Engg/
+├── data/generate_sales_data.py       <span class="c"># sample batch data (5,050 rows incl. dirty ones)</span>
+├── glue/sales_etl.py                 <span class="c"># Glue Spark job: CSV → clean Parquet</span>
+├── stepfunctions/sales_pipeline.asl.json
+├── streaming/producer.py             <span class="c"># sends live orders to Kinesis</span>
+├── streaming/processor/app.py        <span class="c"># Lambda: validate, enrich, deliver, alert</span>
+├── infra/template.yaml               <span class="c"># CloudFormation: all 19 resources</span>
+├── scripts/deploy.sh · run_pipeline.sh · cleanup.sh
+└── docs/project-overview.html        <span class="c"># this page</span></pre>
+        <div class="code"><pre><code data-lang="bash">cd "/e/#AWS_Data_Engg"            # your project folder
+python --version                  # 3.10 or newer
+pip install -r requirements.txt   # installs boto3 for the producer</code></pre></div>
+        <label class="check"><input type="checkbox" id="ph-2"> Phase done</label>
+      </div>
+    </li>
+    <li class="phase" data-phase="3">
+      <div class="phase-no">03</div>
+      <div class="phase-body">
+        <div class="phase-head"><h3>Deploy the infrastructure</h3><span class="phase-meta">about 4 min</span></div>
+        <div class="code"><pre><code data-lang="bash">bash scripts/deploy.sh</code></pre></div>
+        <p>The script generates <code>data/sales.csv</code>, creates the artifact bucket, uploads the Glue script, packages the Lambda and state machine, deploys the CloudFormation stack and uploads the CSV to <code>raw/sales/</code>.</p>
+        <div class="expect"><b>Check:</b> CloudFormation console → stack <code>data-engg-demo</code> shows <b>CREATE_COMPLETE</b> with 19 resources.</div>
+        <label class="check"><input type="checkbox" id="ph-3"> Phase done</label>
+      </div>
+    </li>
+    <li class="phase" data-phase="4">
+      <div class="phase-no">04</div>
+      <div class="phase-body">
+        <div class="phase-head"><h3>Subscribe to the alerts</h3><span class="phase-meta">2 min</span></div>
+        <div class="code"><pre><code data-lang="bash">TOPIC=$(aws cloudformation describe-stacks --stack-name data-engg-demo \
+  --query "Stacks[0].Outputs[?OutputKey=='AlertsTopicArn'].OutputValue" --output text)
+aws sns subscribe --topic-arn "$TOPIC" --protocol email --notification-endpoint you@example.com</code></pre></div>
+        <p>Replace the address with your own, then click <b>Confirm subscription</b> in the email AWS sends.</p>
+        <label class="check"><input type="checkbox" id="ph-4"> Phase done</label>
+      </div>
+    </li>
+    <li class="phase" data-phase="5">
+      <div class="phase-no">05</div>
+      <div class="phase-body">
+        <div class="phase-head"><h3>Run the batch pipeline</h3><span class="phase-meta">4–6 min</span></div>
+        <div class="code"><pre><code data-lang="bash">bash scripts/run_pipeline.sh   # prints a console link, waits, then shows the result</code></pre></div>
+        <ul>
+          <li>Open the printed link to watch the <b>Graph view</b> in the Step Functions console turn green state by state.</li>
+          <li>Glue console → <code>sales-etl-job</code> → <b>Runs</b> → output logs show the row counts.</li>
+          <li>Athena console → workgroup <code>data-engg-demo-wg</code> → run:</li>
+        </ul>
+        <div class="code"><pre><code data-lang="sql">SELECT region,
+       COUNT(*)                    AS orders,
+       ROUND(SUM(total_amount), 2) AS revenue
+FROM   sales_db.sales
+WHERE  CAST(order_month AS integer) IN (11, 12)   -- partition filter: reads only Nov + Dec
+GROUP  BY region
+ORDER  BY revenue DESC;</code></pre></div>
+        <div class="expect"><b>Expect:</b> status SUCCEEDED, the log line <code>Raw rows: 5050 | Clean rows: 4920 | Rejected: 130</code>, and an email "Sales pipeline succeeded. Rows loaded: 4920".</div>
+        <label class="check"><input type="checkbox" id="ph-5"> Phase done</label>
+      </div>
+    </li>
+    <li class="phase" data-phase="6">
+      <div class="phase-no">06</div>
+      <div class="phase-body">
+        <div class="phase-head"><h3>Run the streaming pipeline</h3><span class="phase-meta">5 min</span></div>
+        <div class="code"><pre><code data-lang="bash">python streaming/producer.py --rate 5 --duration 180</code></pre></div>
+        <ul>
+          <li>Lambda console → <code>orders-stream-processor</code> → <b>Monitor → View CloudWatch logs</b>: one line per rejected event, plus a metrics line per batch.</li>
+          <li>CloudWatch → <b>Metrics</b> → <code>DataEnggDemo/Orders</code>: ValidOrders, RejectedOrders, Revenue.</li>
+          <li>After about 60–90 s, files appear in S3 under <code>stream/orders/dt=&lt;today&gt;/</code>.</li>
+          <li>Run the <code>orders_stream</code> query from the Streaming section in Athena.</li>
+        </ul>
+        <div class="expect"><b>Expect:</b> rows in <code>orders_stream</code> within about 2 minutes, around 4% of events rejected in the logs, and an email for any order of 2,500 or more.</div>
+        <label class="check"><input type="checkbox" id="ph-6"> Phase done</label>
+      </div>
+    </li>
+    <li class="phase" data-phase="7">
+      <div class="phase-no">07</div>
+      <div class="phase-body">
+        <div class="phase-head"><h3>Build the QuickSight dashboard</h3><span class="phase-meta">20–30 min</span></div>
+        <p>Follow the six steps in the <a href="#quicksight">QuickSight section</a>: grant access, connect Athena, create the <code>sales</code> (SPICE) and <code>orders_stream</code> (Direct Query) datasets, add the visuals, publish the dashboard and schedule the refresh.</p>
+        <div class="expect"><b>Expect:</b> revenue of $1,647,026.89 and 4,920 orders, matching the preview on this page.</div>
+        <label class="check"><input type="checkbox" id="ph-7"> Phase done</label>
+      </div>
+    </li>
+    <li class="phase" data-phase="8">
+      <div class="phase-no">08</div>
+      <div class="phase-body">
+        <div class="phase-head"><h3>Automate the daily run (optional)</h3><span class="phase-meta">2 min</span></div>
+        <p>EventBridge console → <b>Scheduler → Schedules</b> → <code>data-engg-demo-daily-batch</code> → <b>Enable</b>. The pipeline then runs every day at 01:00 UTC with no manual step. Disable it again before you clean up.</p>
+        <label class="check"><input type="checkbox" id="ph-8"> Phase done</label>
+      </div>
+    </li>
+    <li class="phase" data-phase="9">
+      <div class="phase-no">09</div>
+      <div class="phase-body">
+        <div class="phase-head"><h3>Present the project</h3><span class="phase-meta">10 min</span></div>
+        <p>Walk through this page's architecture diagram, replay the Step Functions run, show a real execution in the console, run the producer live, then open the dashboard. The <a href="#explain">Explain it</a> section has a 60-second summary and answers to common questions.</p>
+        <label class="check"><input type="checkbox" id="ph-9"> Phase done</label>
+      </div>
+    </li>
+    <li class="phase" data-phase="10">
+      <div class="phase-no">10</div>
+      <div class="phase-body">
+        <div class="phase-head"><h3>Clean up</h3><span class="phase-meta">5 min</span></div>
+        <div class="code"><pre><code data-lang="bash">bash scripts/cleanup.sh   # empties both buckets, deletes the stack and the artifact bucket</code></pre></div>
+        <ul>
+          <li>In QuickSight, delete the dashboard, analysis and datasets. Cancel the subscription if you no longer need it.</li>
+          <li>Deactivate the CLI access key in IAM when the project is over.</li>
+        </ul>
+        <label class="check"><input type="checkbox" id="ph-10"> Phase done</label>
+      </div>
+    </li>
+  </ol>
+</section>
+
+<!-- =============================== EXPLAIN =============================== -->
+<section id="explain">
+  <div class="sec-head">
+    <p class="eyebrow">Explaining the project</p>
+    <h2>The 60-second version, and the questions people ask</h2>
+  </div>
+  <blockquote class="pitch">
+    <p>I built a retail sales data platform on AWS with two paths into one S3 data lake.</p>
+    <p>The <b>batch path</b> loads the daily sales export. A Glue Spark job cleans it (5,050 raw rows down to 4,920 valid ones) and writes partitioned Parquet, and a crawler registers it in the Glue Data Catalog. <b>Step Functions</b> runs the whole thing: it waits for Glue, polls the crawler, runs an Athena data-quality check, and sends an SNS alert on success or failure.</p>
+    <p>The <b>streaming path</b> takes live orders through Kinesis. A Lambda validates and enriches each event and flags high-value orders by SNS within seconds. Firehose lands the orders in S3 every minute, where Athena can query them straight away through partition projection.</p>
+    <p><b>QuickSight</b> sits on Athena, with SPICE for the daily data and Direct Query for the live view. Everything is one CloudFormation stack with least-privilege IAM roles, so it deploys and tears down with one command.</p>
+  </blockquote>
+
+  <div class="qa" style="margin-top:24px">
+    <details><summary>Why Step Functions, and not Glue Workflows or Airflow (MWAA)?</summary><div><p>Step Functions is serverless, so there's nothing to run or pay for while idle. It integrates directly with over 200 AWS services, including Glue, Athena and SNS, and has Retry and Catch built in plus a visual history of every run. Glue Workflows can only orchestrate Glue jobs and crawlers. MWAA makes sense for a large estate of Python DAGs but runs an always-on environment.</p></div></details>
+    <details><summary>Why Kinesis Data Streams, and not SQS or Kafka?</summary><div><p>Kinesis keeps order per partition key, lets several consumers read the same events, and can replay them (24 h here, up to 365 days). SQS deletes a message once it's processed and suits task queues. Amazon MSK (Kafka) is the choice when you need Kafka's APIs and ecosystem.</p></div></details>
+    <details><summary>Why put Firehose between Lambda and S3?</summary><div><p>Lambda gets a batch every few seconds. Writing each batch to S3 directly would create thousands of tiny files, and Athena slows down badly when it has to open many small objects. Firehose buffers for 60 s or 5 MB, compresses, adds date folders and retries failed writes.</p></div></details>
+    <details><summary>How is bad data handled?</summary><div><p>Batch: the Glue job filters out missing dates, blank regions, invalid quantities and duplicates (130 of 5,050 sample rows), and the Athena check fails the run if the table is empty. Stream: the Lambda rejects invalid events, logs the reason and counts them in a CloudWatch metric. In production, rejected rows would also go to a quarantine location for review.</p></div></details>
+    <details><summary>What happens when something fails?</summary><div><p>Step Functions retries the Glue job once after 30 s. If it fails again, Catch saves the error, SNS emails the team, and the run ends as Failed with the error and cause recorded. On the stream side, Lambda retries a failed batch up to 3 times and splits it to isolate a bad record, and Kinesis keeps the events for 24 h so nothing is lost while you fix it.</p></div></details>
+    <details><summary>Can the stream produce duplicates?</summary><div><p>Yes. Kinesis to Lambda is at-least-once delivery, so a retried batch can write an event twice. <code>order_id</code> is unique, so reports can deduplicate on it. In production, Apache Iceberg tables with <code>MERGE</code> handle it on write.</p></div></details>
+    <details><summary>How would it handle 100× the volume?</summary><div><p>Add Kinesis shards or switch to on-demand mode. Lambda scales with the shards (and up to 10 concurrent batches per shard with the parallelization factor). Glue gets more workers. Parquet and partitions keep Athena scans small, and SPICE serves the dashboards without querying Athena for each viewer.</p></div></details>
+    <details><summary>Why Parquet for the curated zone?</summary><div><p>Parquet stores data by column and compresses well. A query that needs two columns reads only those two, and partition folders let it skip months it doesn't need. Athena bills per byte scanned, so this saves money as well as time.</p></div></details>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">Retail Sales Data Platform · AWS us-east-1 · source in <code>infra/</code>, <code>glue/</code>, <code>stepfunctions/</code>, <code>streaming/</code> and <code>scripts/</code>. Figures in the dashboard preview come from the generated sample data.</div>
+</footer>
+
+<div class="tip" id="tip" hidden></div>
+
+<script>
+(() => {
+  const $ = (s, el = document) => el.querySelector(s);
+  const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+  const money = v => '$' + v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const moneyK = v => v >= 1e6 ? '$' + (v / 1e6).toFixed(2) + 'M' : '$' + (v / 1e3).toFixed(1) + 'K';
+
+  /* ---------- architecture: highlight a path ---------- */
+  $$('[data-lane-btn]').forEach(btn => btn.addEventListener('click', () => {
+    $('#arch').dataset.focus = btn.dataset.laneBtn;
+    $$('[data-lane-btn]').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+  }));
+
+  /* ---------- code: light highlighting + copy buttons ---------- */
+  const esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  $$('.code code').forEach(code => {
+    const lang = code.dataset.lang, src = code.textContent;
+    let html;
+    if (lang === 'json') {
+      html = esc(src).replace(/("(?:[^"\\]|\\.)*")(\s*:)?/g, (m, str, colon) => colon ? `<span class="tk">${str}</span>${colon}` : `<span class="ts">${str}</span>`);
+    } else if (lang === 'bash' || lang === 'python' || lang === 'sql') {
+      const mark = lang === 'sql' ? /--/ : /(^|\s)#/;
+      html = src.split('\n').map(line => {
+        const i = line.search(mark);
+        if (i < 0) return esc(line);
+        const at = lang === 'sql' ? i : (line[i] === '#' ? i : i + 1);
+        return esc(line.slice(0, at)) + `<span class="tc">${esc(line.slice(at))}</span>`;
+      }).join('\n');
+    }
+    if (html) code.innerHTML = html;
+  });
+  $$('.code').forEach(box => {
+    const btn = el('button', 'copy', 'Copy'); btn.type = 'button';
+    btn.addEventListener('click', () => {
+      const code = $('code', box);
+      const done = msg => { btn.textContent = msg; setTimeout(() => (btn.textContent = 'Copy'), 1800); };
+      const fallback = () => { const r = document.createRange(); r.selectNodeContents(code); const s = getSelection(); s.removeAllRanges(); s.addRange(r); done('Selected, press Ctrl+C'); };
+      try { navigator.clipboard.writeText(code.textContent).then(() => done('Copied'), fallback); } catch (e) { fallback(); }
+    });
+    box.appendChild(btn);
+  });
+
+  /* ---------- shared tooltip ---------- */
+  const tip = $('#tip');
+  function showTip(value, label, x, y) {
+    tip.replaceChildren(el('strong', null, value), el('span', null, label));
+    tip.hidden = false;
+    const w = tip.offsetWidth, h = tip.offsetHeight;
+    tip.style.left = Math.max(8, Math.min(x + 14, innerWidth - w - 8)) + 'px';
+    tip.style.top = Math.max(8, y - h - 12) + 'px';
+  }
+  const hideTip = () => { tip.hidden = true; };
+  function bindTip(node, value, label, onState) {
+    const at = e => showTip(value, label, e.clientX, e.clientY);
+    node.addEventListener('pointermove', e => { at(e); onState && onState(true); });
+    node.addEventListener('pointerleave', () => { hideTip(); onState && onState(false); });
+    node.addEventListener('focus', () => { const r = node.getBoundingClientRect(); showTip(value, label, r.left + r.width / 2, r.top); onState && onState(true); });
+    node.addEventListener('blur', () => { hideTip(); onState && onState(false); });
+  }
+
+  /* ---------- dashboard preview ---------- */
+  const DATA = {
+    months: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+    monthly: [84974.70, 74819.29, 118596.21, 121552.84, 126716.44, 121826.38, 139250.51, 128087.58, 140271.43, 152889.56, 203507.42, 234534.53],
+    orders: [276, 247, 339, 352, 372, 368, 402, 365, 414, 454, 610, 721],
+    region: { South: 484310.18, North: 442814.57, West: 320299.35, East: 239952.09, Central: 159650.70 },
+    category: { Electronics: 720043.68, Furniture: 438419.56, Sports: 261309.35, Clothing: 153004.24, Grocery: 74250.06 },
+    total: 1647026.89
+  };
+  const SVGNS = 'http://www.w3.org/2000/svg';
+  const svgEl = (tag, attrs) => { const n = document.createElementNS(SVGNS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); return n; };
+
+  function renderMonthly() {
+    const host = $('#chart-monthly');
+    const W = Math.max(280, host.clientWidth), H = 240, m = { t: 22, r: 6, b: 26, l: 44 };
+    const iw = W - m.l - m.r, ih = H - m.t - m.b, max = 250000, base = m.t + ih;
+    const band = iw / 12, bw = Math.min(24, band * 0.62);
+    const y = v => base - v / max * ih;
+    const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: 'img', 'aria-label': 'Revenue by month in 2025, from $74.8K in February to $234.5K in December' });
+    for (let v = 0; v <= max; v += 50000) {
+      svg.appendChild(svgEl('line', { class: 'grid-line', x1: m.l, x2: W - m.r, y1: y(v), y2: y(v) }));
+      const t = svgEl('text', { class: 'tick', x: m.l - 8, y: y(v) + 4, 'text-anchor': 'end' }); t.textContent = v ? '$' + v / 1000 + 'K' : '0'; svg.appendChild(t);
+    }
+    const short = band < 30;
+    DATA.monthly.forEach((v, i) => {
+      const x = m.l + band * i + (band - bw) / 2, top = y(v), r = 4;
+      const col = svgEl('path', { class: 'col', d: `M${x},${base} V${top + r} Q${x},${top} ${x + r},${top} H${x + bw - r} Q${x + bw},${top} ${x + bw},${top + r} V${base} Z` });
+      svg.appendChild(col);
+      const lbl = svgEl('text', { class: 'tick', x: x + bw / 2, y: H - 8, 'text-anchor': 'middle' }); lbl.textContent = short ? DATA.months[i][0] : DATA.months[i]; svg.appendChild(lbl);
+      const hit = svgEl('rect', { class: 'hit', x: m.l + band * i, y: m.t, width: band, height: ih, tabindex: 0, 'aria-label': `${DATA.months[i]} 2025: ${money(v)}, ${DATA.orders[i]} orders` });
+      svg.appendChild(hit);
+      bindTip(hit, money(v), `${DATA.months[i]} 2025 · ${DATA.orders[i]} orders`, on => { svg.classList.toggle('dim', on); col.classList.toggle('on', on); });
+    });
+    const peak = DATA.monthly.length - 1, px = m.l + band * peak + band / 2;
+    const val = svgEl('text', { class: 'val', x: Math.min(px, W - 26), y: y(DATA.monthly[peak]) - 7, 'text-anchor': 'middle' }); val.textContent = moneyK(DATA.monthly[peak]);
+    svg.appendChild(val);
+    host.replaceChildren(svg);
+  }
+
+  function renderBars(id, obj) {
+    const rows = Object.entries(obj).sort((a, b) => b[1] - a[1]), max = rows[0][1];
+    $(id).replaceChildren(...rows.map(([name, v]) => {
+      const row = el('div', 'bar-row');
+      const area = el('div', 'bar-area'); area.tabIndex = 0;
+      area.setAttribute('aria-label', `${name}: ${money(v)}, ${(v / DATA.total * 100).toFixed(1)}% of revenue`);
+      const fill = el('div', 'bar-fill'); fill.style.width = `calc((100% - 70px) * ${(v / max).toFixed(4)})`;
+      area.append(fill, el('span', 'bv', moneyK(v)));
+      bindTip(area, money(v), `${name} · ${(v / DATA.total * 100).toFixed(1)}% of revenue`);
+      row.append(el('span', 'nm', name), area);
+      return row;
+    }));
+  }
+
+  function renderDataTable() {
+    const t = $('#data-table');
+    const head = el('thead'), hr = el('tr');
+    ['Month', 'Orders', 'Revenue'].forEach((h, i) => { const th = el('th', i ? 'num' : null, h); hr.appendChild(th); });
+    head.appendChild(hr);
+    const body = el('tbody');
+    DATA.months.forEach((mo, i) => { const tr = el('tr'); tr.append(el('td', null, mo + ' 2025'), el('td', 'num', DATA.orders[i].toLocaleString('en-US')), el('td', 'num', money(DATA.monthly[i]))); body.appendChild(tr); });
+    const addGroup = (label, obj) => Object.entries(obj).forEach(([k, v]) => { const tr = el('tr'); tr.append(el('td', null, `${label}: ${k}`), el('td', 'num', '–'), el('td', 'num', money(v))); body.appendChild(tr); });
+    addGroup('Region', DATA.region); addGroup('Category', DATA.category);
+    t.replaceChildren(head, body);
+  }
+
+  renderMonthly(); renderBars('#chart-region', DATA.region); renderBars('#chart-category', DATA.category); renderDataTable();
+  if ('ResizeObserver' in window) { let last = 0; new ResizeObserver(entries => { const w = Math.round(entries[0].contentRect.width); if (w && w !== last) { last = w; renderMonthly(); } }).observe($('#chart-monthly')); }
+
+  /* ---------- Step Functions run simulation ---------- */
+  const RUNS = {
+    ok: [
+      ['0:00', null, null, 'ExecutionStarted'],
+      ['0:00', 'n1', 'active', 'Run Glue ETL Job · glue:startJobRun.sync'],
+      ['1:56', 'n1', 'done', 'Glue job SUCCEEDED · 100 s · Raw 5050 · Clean 4920 · Rejected 130'],
+      ['1:56', 'n2', 'active', 'Start Crawler · glue:startCrawler'],
+      ['1:56', 'n2', 'done', 'Crawler is RUNNING'],
+      ['1:56', 'n3', 'active', 'Wait For Crawler · 30 s'],
+      ['2:26', 'n4', 'active', 'Get Crawler Status · State RUNNING'],
+      ['2:26', 'n5', 'active', 'Crawler Finished? · not READY → back to Wait'],
+      ['2:26', 'n3', 'active', 'Wait For Crawler · 30 s'],
+      ['2:57', 'n4', 'active', 'Get Crawler Status · State READY · LastCrawl SUCCEEDED'],
+      ['2:57', 'n5', 'active', 'Crawler Finished? · READY + SUCCEEDED → Validate'],
+      ['2:57', 'n6', 'active', 'Athena · SELECT COUNT(*), SUM(total_amount) FROM sales · query ran 0.9 s, scanned 23 KB'],
+      ['4:02', 'n7', 'active', 'Get Validation Result · rowCount 4920 · revenue 1647026.89'],
+      ['4:02', 'n8', 'active', 'Has Data? · 4920 > 0 → Notify Success'],
+      ['4:02', 'n9', 'active', 'SNS publish · "Sales pipeline succeeded. Rows loaded: 4920 …"'],
+      ['4:02', 'n10', 'end-ok', 'ExecutionSucceeded']
+    ],
+    bad: [
+      ['0:00', null, null, 'ExecutionStarted'],
+      ['0:00', 'n1', 'active', 'Run Glue ETL Job · glue:startJobRun.sync'],
+      ['0:58', 'n1', 'fail', 'Glue job FAILED · AnalysisException: Path does not exist: s3://…/raw/sales/', true],
+      ['1:28', 'n1', 'active', 'Retry 1 of 1 (after 30 s) · Run Glue ETL Job'],
+      ['2:24', 'n1', 'fail', 'Glue job FAILED again · retries used up', true],
+      ['2:24', 'bus', 'active', 'Catch States.ALL → error saved to $.error'],
+      ['2:24', 'f3', 'active', 'SNS publish · "Sales pipeline FAILED. Error: States.TaskFailed …"'],
+      ['2:25', 'f4', 'end-bad', 'ExecutionFailed · States.TaskFailed', true]
+    ]
+  };
+  const sfNodes = () => $$('[data-s]');
+  const node = id => $(`[data-s="${id}"]`);
+  const sfLog = $('#sf-log'), sfStatus = $('#sf-status');
+  let sfToken = 0;
+  function sfReset() { sfNodes().forEach(n => n.classList.remove('is-active', 'is-done', 'is-fail', 'end-ok', 'end-bad')); sfLog.replaceChildren(); }
+  function sfApply([t, id, state, msg, err], fresh) {
+    sfNodes().forEach(n => { if (n.classList.contains('is-active')) { n.classList.remove('is-active'); n.classList.add('is-done'); } });
+    const n = id && node(id);
+    if (n) { n.classList.remove('is-done', 'is-fail'); n.classList.add(state === 'active' ? 'is-active' : state === 'done' ? 'is-done' : state === 'fail' ? 'is-fail' : state); }
+    $$('li.new', sfLog).forEach(li => li.classList.remove('new'));
+    const li = el('li', (err ? 'err' : '') + (fresh ? ' new' : ''));
+    li.append(el('span', 't', '+' + t), el('span', 'm', msg));
+    sfLog.appendChild(li);
+    sfLog.scrollTop = sfLog.scrollHeight;
+  }
+  function sfSetStatus(kind) {
+    sfStatus.replaceChildren();
+    if (kind === 'run') sfStatus.append('Current run: ', el('span', 'pill run', 'RUNNING'));
+    if (kind === 'ok') sfStatus.append('Last run: ', el('span', 'pill ok', 'SUCCEEDED'), ' · 4 min 3 s · 13 states entered');
+    if (kind === 'bad') sfStatus.append('Last run: ', el('span', 'pill bad', 'FAILED'), ' · 2 min 25 s · error and cause sent by SNS');
+  }
+  function sfRun(name) {
+    const token = ++sfToken, steps = RUNS[name];
+    sfReset(); sfSetStatus('run');
+    $('#sf-run-ok').disabled = $('#sf-run-bad').disabled = true;
+    let i = 0;
+    const next = () => {
+      if (token !== sfToken) return;
+      sfApply(steps[i], true); i++;
+      if (i < steps.length) setTimeout(next, reduceMotion ? 120 : 650);
+      else { sfSetStatus(name); $('#sf-run-ok').disabled = $('#sf-run-bad').disabled = false; }
+    };
+    next();
+  }
+  // resting state: a finished successful run
+  RUNS.ok.forEach(s => sfApply(s, false));
+  $$('li', sfLog).forEach(li => li.classList.remove('new'));
+  $('#sf-run-ok').addEventListener('click', () => sfRun('ok'));
+  $('#sf-run-bad').addEventListener('click', () => sfRun('bad'));
+
+  /* ---------- streaming simulation (same rules as the Lambda) ---------- */
+  const CATALOG = {
+    Electronics: [['Laptop', 650, 1400, 2], ['Smartphone', 200, 900, 2], ['Headphones', 25, 180, 3]],
+    Furniture: [['Office Chair', 80, 350, 4], ['Desk', 150, 600, 2]],
+    Clothing: [['T-Shirt', 8, 35, 6], ['Jacket', 40, 160, 3]],
+    Grocery: [['Coffee Beans', 9, 25, 10], ['Green Tea', 4, 15, 10]],
+    Sports: [['Yoga Mat', 15, 60, 4], ['Bicycle', 250, 900, 1]]
+  };
+  const REGIONS = [['North', .25], ['South', .30], ['East', .15], ['West', .20], ['Central', .10]];
+  const REQUIRED = ['order_id', 'event_time', 'customer_id', 'region', 'channel', 'category', 'product', 'quantity', 'unit_price'];
+  const HIGH_VALUE = 2500, FLUSH_MS = 12000, EVENT_MS = 450;
+  const rint = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+  const hex = n => Array.from({ length: n }, () => '0123456789ABCDEF'[rint(0, 15)]).join('');
+  const pickRegion = () => { let r = Math.random(), acc = 0; for (const [k, w] of REGIONS) { acc += w; if (r < acc) return k; } return 'Central'; };
+  const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : hex(8) + '-' + hex(4) + '-' + hex(4) + '-' + hex(4) + '-' + hex(12)).toLowerCase();
+
+  function makeEvent(kind, when) {
+    const cats = Object.keys(CATALOG);
+    const category = kind === 'big' ? 'Electronics' : cats[rint(0, cats.length - 1)];
+    const [product, lo, hi, maxQty] = kind === 'big' ? CATALOG.Electronics[0] : CATALOG[category][rint(0, CATALOG[category].length - 1)];
+    const e = {
+      order_id: 'WEB-' + hex(10), event_time: when.toISOString(), customer_id: 'C' + String(rint(1, 800)).padStart(4, '0'),
+      region: pickRegion(), channel: Math.random() < .6 ? 'Online' : 'Store', category, product,
+      quantity: kind === 'big' ? 2 : rint(1, maxQty),
+      unit_price: kind === 'big' ? +(1260 + Math.random() * 140).toFixed(2) : +(lo + Math.random() * (hi - lo)).toFixed(2)
+    };
+    if (kind === 'bad' || (!kind && Math.random() < .04)) { const f = ['region', 'quantity', 'unit_price'][rint(0, 2)]; e[f] = f === 'region' ? '' : -1; }
+    return e;
+  }
+  function transform(e) {
+    const missing = REQUIRED.filter(f => e[f] === undefined || e[f] === null || e[f] === '');
+    if (missing.length) return { ok: false, reason: 'missing ' + missing.join(', ') };
+    if (e.quantity <= 0 || e.unit_price <= 0) return { ok: false, reason: e.quantity <= 0 ? 'quantity ≤ 0' : 'unit_price ≤ 0' };
+    const total = Math.round(e.quantity * e.unit_price * 100) / 100;
+    return { ok: true, total, high: total >= HIGH_VALUE };
+  }
+
+  const S = { read: 0, valid: 0, rej: 0, rev: 0, alerts: 0, buffer: 0, flushAt: 0, files: [], feed: [] };
+  const feedEl = $('#st-feed'), filesEl = $('#st-files');
+  const hhmmss = d => d.toISOString().slice(11, 19);
+
+  function ingest(kind, when) {
+    const e = makeEvent(kind, when), r = transform(e);
+    S.read++;
+    if (r.ok) { S.valid++; S.rev += r.total; S.buffer++; if (r.high) S.alerts++; } else S.rej++;
+    S.feed.unshift({ e, r, when });
+    S.feed.length = Math.min(S.feed.length, 7);
+  }
+  function flush(when) {
+    if (!S.buffer) return;
+    const stamp = when.toISOString().slice(0, 19).replace(/[T:]/g, '-');
+    S.files.unshift({ name: `data-engg-demo-orders-to-s3-1-${stamp}-${uuid()}.gz`, dt: when.toISOString().slice(0, 10), n: S.buffer, kb: Math.max(1, Math.round(S.buffer * 270 * 0.28 / 1024)) });
+    S.files.length = Math.min(S.files.length, 3);
+    S.buffer = 0;
+  }
+  function renderFeed(freshTop) {
+    feedEl.replaceChildren(...S.feed.map(({ e, r, when }, i) => {
+      const li = el('li', i === 0 && freshTop ? 'fresh' : null);
+      const what = el('span', null, `${e.product} × ${e.quantity}` + (r.ok ? ` · ${money(r.total)}` : ''));
+      const o = el('div', 'fo'); o.append(el('b', null, e.order_id), what);
+      const chip = r.ok ? (r.high ? el('span', 'chip hv', 'VALID · SNS alert') : el('span', 'chip ok', 'VALID')) : el('span', 'chip bad', 'REJECTED · ' + r.reason);
+      li.append(el('span', 'ft', hhmmss(when)), o, chip);
+      return li;
+    }));
+  }
+  function renderStats() {
+    $('#st-read').textContent = S.read.toLocaleString('en-US');
+    $('#st-valid').textContent = S.valid.toLocaleString('en-US');
+    $('#st-rej').textContent = S.rej.toLocaleString('en-US');
+    $('#st-rev').textContent = money(S.rev);
+    $('#st-alerts').textContent = S.alerts;
+    $('#st-buf-txt').textContent = `${S.buffer} record${S.buffer === 1 ? '' : 's'} waiting · next file in ${Math.max(0, Math.ceil((S.flushAt - Date.now()) / 1000 * 5))} s (simulated)`;
+    filesEl.replaceChildren(...S.files.map((f, i) => {
+      const li = el('li', i === 0 && running ? 'fresh' : null);
+      li.append(el('b', null, `${f.n} orders · ≈${f.kb} KB`), document.createElement('br'), document.createTextNode(`stream/orders/dt=${f.dt}/${f.name}`));
+      return li;
+    }));
+  }
+  function renderBuffer() {
+    const left = Math.max(0, S.flushAt - Date.now());
+    $('#st-buf').style.width = ((1 - left / FLUSH_MS) * 100).toFixed(1) + '%';
+  }
+
+  let running = false, evTimer = 0, uiTimer = 0;
+
+  // resting state: about 25 seconds of history already processed
+  const now = Date.now();
+  for (let k = 40; k > 0; k--) {
+    const when = new Date(now - k * 700);
+    ingest(k === 11 ? 'big' : k === 23 ? 'bad' : null, when);
+    if (k === 30 || k === 12) flush(when);
+  }
+  S.flushAt = now + FLUSH_MS * 0.55;
+  renderFeed(false); renderStats(); renderBuffer();
+
+  function tick() {
+    ingest(null, new Date());
+    if (Date.now() >= S.flushAt) { flush(new Date()); S.flushAt = Date.now() + FLUSH_MS; }
+    renderFeed(true); renderStats();
+  }
+  function start() {
+    if (running) return; running = true;
+    if (Date.now() >= S.flushAt) S.flushAt = Date.now() + FLUSH_MS;
+    evTimer = setInterval(tick, EVENT_MS);
+    uiTimer = setInterval(() => { renderBuffer(); if (Date.now() >= S.flushAt) { flush(new Date()); S.flushAt = Date.now() + FLUSH_MS; renderStats(); } }, 200);
+    $('#st-toggle').textContent = 'Pause';
+  }
+  function stop() { running = false; clearInterval(evTimer); clearInterval(uiTimer); $('#st-toggle').textContent = 'Resume'; renderStats(); }
+  $('#st-toggle').addEventListener('click', () => (running ? stop() : start()));
+  const sendOne = kind => { ingest(kind, new Date()); renderFeed(true); renderStats(); };
+  $('#st-bad').addEventListener('click', () => sendOne('bad'));
+  $('#st-big').addEventListener('click', () => sendOne('big'));
+  document.addEventListener('visibilitychange', () => { if (document.hidden && running) { stop(); $('#st-toggle').dataset.auto = '1'; } else if (!document.hidden && $('#st-toggle').dataset.auto) { delete $('#st-toggle').dataset.auto; start(); } });
+  if (reduceMotion) { $('#st-toggle').textContent = 'Start'; } else { start(); }
+
+  /* ---------- runbook ticks (per-browser convenience) ---------- */
+  const KEY = 'rsdp-runbook-v1';
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { saved = {}; }
+  const boxes = $$('.phase input[type="checkbox"]');
+  function updateProgress() {
+    const done = boxes.filter(b => b.checked).length;
+    $('#pg-bar').style.width = (done / boxes.length * 100) + '%';
+    $('#pg-txt').textContent = `${done} of ${boxes.length} phases done`;
+    boxes.forEach(b => b.closest('.phase').classList.toggle('done', b.checked));
+  }
+  boxes.forEach(b => {
+    b.checked = !!saved[b.id];
+    b.addEventListener('change', () => {
+      saved[b.id] = b.checked;
+      try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (e) { /* storage unavailable: ticks last for this visit only */ }
+      updateProgress();
+    });
+  });
+  updateProgress();
+})();
+</script>
+</body>
+</html>
